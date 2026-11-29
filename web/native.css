@@ -1,5 +1,5 @@
 /* Okno natywne VizRS CG Artist (plik tego repo, nie kopia z CG System): zachowania okna zgodne z systemem,
-   wygląd – rdzeń rodziny VizRS (vizrs-ui.css, wzór: panel VizRS Live).
+   wygląd – rdzeń rodziny VizRS (vizrs-ui.css, wzór: panel VizRS CG Playout).
    Reguły działają tylko w oknie programu (html.native, html.os-windows | os-macos | os-linux – ustawia artist.html
    ze znacznika okna). */
 
@@ -9,7 +9,7 @@ html.native { color-scheme: dark; }
 html.native, html.native body { overscroll-behavior: none; }
 html.native img, html.native a { -webkit-user-drag: none; }
 
-/* czcionka interfejsu: Inter jak w panelu VizRS Live i w przeglądarce (rdzeń vizrs-ui.css) – na wszystkich systemach */
+/* czcionka interfejsu: Inter jak w panelu VizRS CG Playout i w przeglądarce (rdzeń vizrs-ui.css) – na wszystkich systemach */
 
 /* paski przewijania: Windows – systemowe (Fluent, nakładane; scrollbar-color wyłącza wygląd ::-webkit-scrollbar),
    macOS – pojawiają się dopiero nad przewijanym obszarem jak paski nakładane systemu */
