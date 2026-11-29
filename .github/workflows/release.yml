@@ -72,6 +72,9 @@ jobs:
             find "$d" -type f -not -path '*/tools/*' \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.dmg' \) -exec cp {} dist/ \;
             for f in "$d"/nsis/*.exe; do [ -f "$f" ] && cp "$f" "dist/VizRS-CG-Artist-$V-$n-setup.exe"; done
           done
+          # nazwy bez spacji („VizRS CG Artist_…” → „VizRS.CG.Artist_…”) – tak GitHub zapisuje pliki wydania; suma w
+          # SHA256SUMS.txt musi mieć tę samą nazwę (VizRS AppManager i ręczne sha256sum -c sprawdzają po nazwie)
+          for f in dist/*\ *; do [ -e "$f" ] && mv "$f" "$(printf %s "$f" | tr ' ' .)"; done
           ls dist/*.AppImage dist/*.deb dist/*.msi dist/*-setup.exe dist/*.dmg >/dev/null || { echo "::error::niepełny zestaw paczek"; exit 1; }
           chmod +x dist/*.AppImage
           ls -la dist
