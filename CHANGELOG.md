@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+- **Wydanie:** paczki AppImage tylko z `bundle/appimage/` – bez narzędzi `linuxdeploy` z `bundle/appimage/tools/`, które w 26.11.13 trafiły do wydania (usunięte z niego ręcznie razem z ich sumami).
+
 ## 26.11.13 – 2026-11-29
 
 - **CSP strony (LUKI #14).** Serwer okna wysyła stronom HTML `Content-Security-Policy` ze `script-src 'self'` – bez skryptów inline i `eval` (jak strony VizRS CG System 26.11.15+); skrypt klas okna przeniesiony do `web/shell-class.js`. Obrazy i wideo scen z dowolnego adresu, fonty Google i most okna działają jak dotąd.

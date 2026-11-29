@@ -69,7 +69,7 @@ jobs:
           mkdir -p dist
           for n in linux-x86_64 windows-x86_64 macos-arm64; do
             d=raw/vizrs-cg-artist-$n; [ -d "$d" ] || { echo "::error::brak paczek $n z CI"; exit 1; }
-            find "$d" -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.dmg' \) -exec cp {} dist/ \;
+            find "$d" -type f -not -path '*/tools/*' \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.dmg' \) -exec cp {} dist/ \;
             for f in "$d"/nsis/*.exe; do [ -f "$f" ] && cp "$f" "dist/VizRS-CG-Artist-$V-$n-setup.exe"; done
           done
           ls dist/*.AppImage dist/*.deb dist/*.msi dist/*-setup.exe dist/*.dmg >/dev/null || { echo "::error::niepełny zestaw paczek"; exit 1; }
