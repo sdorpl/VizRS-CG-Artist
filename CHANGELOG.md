@@ -2,6 +2,7 @@
 
 ## Niewydane
 
+- **Audyt zależności:** `.github/workflows/audit.yml` – `cargo audit` (RustSec) co tydzień i przy zmianie zależności, osobno od CI i wydania; `cookie` 0.18.3 (RUSTSEC-2026-0594) i `url` 2.5.9 (RUSTSEC-2026-0592).
 - **Wydanie z bramką CI:** `release.yml` wywołuje `ci.yml` i wydaje paczki z joba `build` dopiero po zielonym CI tego commita (bez drugiej budowy); znacznik zawsze `v<wersja>`. Test edytora `tests/e2e/editor.js` w CI, `drafts.yml` ze wspólnego workflow VizRS CG System.
 
 ## 26.11.12 – 2026-11-24
