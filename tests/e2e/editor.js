@@ -32,6 +32,8 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
   const api = (p) => fetch(B + p).then((r) => r.json());
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
+  // testy sprawdzają polskie napisy: przeglądarka po polsku (i18n.js wybiera język z przeglądarki, a CI ma en-US)
+  for (const k of ['newContext', 'newPage']) { const f = browser[k].bind(browser); browser[k] = (o = {}) => f({ locale: 'pl-PL', ...o }); }
   const errs = [];
   try {
     if (srv.exitCode !== null) throw new Error('vizrs nie wystartował');

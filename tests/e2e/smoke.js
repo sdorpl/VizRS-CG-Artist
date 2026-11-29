@@ -6,6 +6,8 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+// okna w teście po polsku (lang.rs: VIZRS_LANG wygrywa z językiem systemu, a CI ma en-US); dziedziczą je procesy potomne
+process.env.VIZRS_LANG = 'pl';
 
 const APP = path.resolve(process.argv[2] || '');
 if (!fs.existsSync(APP)) { console.error('brak programu: ' + APP); process.exit(2); }
