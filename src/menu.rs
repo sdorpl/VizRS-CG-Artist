@@ -44,31 +44,96 @@ pub(crate) fn shortcut_label(label: &str, keys: &str) -> String {
     }
 }
 
+/// Podmenu „Język”: Auto (język systemu) i języki okna; zaznaczony bieżący wybór (lang.rs).
+fn lang_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
+    let auto = lang::is_auto();
+    let mut items = vec![CheckMenuItem::with_id(
+        app,
+        "lang:auto",
+        format!("Auto · {}", lang::name(lang::detected())),
+        true,
+        auto,
+        None::<&str>,
+    )?];
+    for l in lang::langs() {
+        items.push(CheckMenuItem::with_id(
+            app,
+            format!("lang:{l}"),
+            lang::name(l),
+            true,
+            !auto && lang::code() == l,
+            None::<&str>,
+        )?);
+    }
+    let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = items
+        .iter()
+        .map(|i| i as &dyn tauri::menu::IsMenuItem<tauri::Wry>)
+        .collect();
+    Submenu::with_items(app, format!("{} · Language", lang::t("Język")), true, &refs)
+}
+
+/// Wybór w menu „Język”: zapis, nowe menu, strony w nowym języku (niezapisane sceny – strona pyta sama,
+/// `beforeunload`; kopia robocza i tak zostaje).
+fn choose_lang(app: &AppHandle, choice: &str) {
+    if let Err(e) = lang::choose(choice) {
+        return error(app, &e);
+    }
+    if let Ok(m) = build_menu(app) {
+        let _ = app.set_menu(m);
+    }
+    sync_menu(app);
+    let v = if lang::is_auto() {
+        "auto"
+    } else {
+        lang::code()
+    };
+    for w in app.webview_windows().values() {
+        let _ = w.eval(format!(
+            "window.VizRSI18n ? window.VizRSI18n.set({}) : location.reload()",
+            serde_json::Value::from(v)
+        ));
+    }
+}
+
 pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     type Item = dyn tauri::menu::IsMenuItem<tauri::Wry>;
     let mac = cfg!(target_os = "macos");
-    let item =
-        |id: &str, label: &str, accel: Option<&str>| MenuItem::with_id(app, id, label, true, accel);
+    let item = |id: &str, label: &str, accel: Option<&str>| {
+        MenuItem::with_id(app, id, lang::t(label), true, accel)
+    };
     let cmd = |id: &str| -> tauri::Result<MenuItem<tauri::Wry>> {
         let (label, keys) = PAGE_CMDS
             .iter()
             .find(|(i, ..)| *i == id)
             .map(|(_, l, k)| (*l, *k))
             .unwrap_or((id, ""));
-        item(&format!("page:{id}"), &shortcut_label(label, keys), None)
+        MenuItem::with_id(
+            app,
+            format!("page:{id}"),
+            shortcut_label(&lang::t(label), &lang::t(keys)),
+            true,
+            None::<&str>,
+        )
     };
     let sep = || PredefinedMenuItem::separator(app);
     let about_meta = AboutMetadata {
         name: Some("VizRS CG Artist".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         comments: Some(format!(
-            "Edytor grafik i animacji VizRS\nModuły rysowania: VizRS CG System {}\nDane: {}",
-            web::cg_version(),
-            state(app).data.display()
+            "{}\n{}\n{}",
+            lang::t("Edytor grafik i animacji VizRS"),
+            lang::tf(
+                "Moduły rysowania: VizRS CG System {v}",
+                &[("v", web::cg_version())]
+            ),
+            lang::tf(
+                "Dane: {d}",
+                &[("d", &state(app).data.display().to_string())]
+            )
         )),
         copyright: Some("VizRS".into()),
         website: Some(RELEASES.into()),
-        website_label: Some("Wydania na GitHubie".into()),
+        website_label: Some(lang::t("Wydania na GitHubie")),
         icon: app.default_window_icon().cloned(),
         ..Default::default()
     };
@@ -76,11 +141,11 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     // Zakończ to własna pozycja (nie systemowa), żeby niezapisane sceny dostały pytanie.
     let about = PredefinedMenuItem::about(
         app,
-        Some(if mac {
+        Some(&lang::t(if mac {
             "O programie VizRS CG Artist"
         } else {
             "O programie"
-        }),
+        })),
         Some(about_meta),
     )?;
     // Windows zamyka program Alt+F4 (system); Ctrl+Q to zwyczaj Linuksa, Cmd+Q – macOS
@@ -136,10 +201,10 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let mut edit: Vec<&Item> = vec![&undo, &redo, &s5, &dup, &del];
     // macOS: schowek w Edycji (standard systemu; działa w polach tekstowych strony)
     let (cut, copy, paste, all, s_clip) = (
-        PredefinedMenuItem::cut(app, Some("Wytnij"))?,
-        PredefinedMenuItem::copy(app, Some("Kopiuj"))?,
-        PredefinedMenuItem::paste(app, Some("Wklej"))?,
-        PredefinedMenuItem::select_all(app, Some("Zaznacz wszystko"))?,
+        PredefinedMenuItem::cut(app, Some(lang::t("Wytnij").as_str()))?,
+        PredefinedMenuItem::copy(app, Some(lang::t("Kopiuj").as_str()))?,
+        PredefinedMenuItem::paste(app, Some(lang::t("Wklej").as_str()))?,
+        PredefinedMenuItem::select_all(app, Some(lang::t("Zaznacz wszystko").as_str()))?,
         sep()?,
     );
     if mac {
@@ -164,8 +229,11 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         Some("CmdOrCtrl+Shift+I"),
     )?;
     let (s5, s6, s7, s8) = (sep()?, sep()?, sep()?, sep()?);
+    let language = lang_menu(app)?;
+    let s_lang = sep()?;
     let mut view: Vec<&Item> = vec![
-        &fit, &z100, &zsel, &s5, &p_l, &p_r, &p_t, &p_all, &s6, &zin, &zout, &z0, &s7, &reload,
+        &fit, &z100, &zsel, &s5, &p_l, &p_r, &p_t, &p_all, &s6, &zin, &zout, &z0, &s7, &language,
+        &s_lang, &reload,
     ];
     // macOS: pełny ekran jest w menu Okno (systemowy, ⌃⌘F)
     if !mac {
@@ -186,13 +254,13 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     }
 
     // „&” – mnemonik (Alt+litera) na Windows i Linuksie; macOS go pomija
-    let help_menu = Submenu::with_items(app, "Pomo&c", true, &help)?;
+    let help_menu = Submenu::with_items(app, lang::t("Pomo&c"), true, &help)?;
     #[allow(unused_mut)]
     let mut subs = vec![
-        Submenu::with_items(app, "&Plik", true, &file)?,
-        Submenu::with_items(app, "&Edycja", true, &edit)?,
-        Submenu::with_items(app, "&Widok", true, &view)?,
-        Submenu::with_items(app, "&Scena", true, &[&play as &Item, &marker])?,
+        Submenu::with_items(app, lang::t("&Plik"), true, &file)?,
+        Submenu::with_items(app, lang::t("&Edycja"), true, &edit)?,
+        Submenu::with_items(app, lang::t("&Widok"), true, &view)?,
+        Submenu::with_items(app, lang::t("&Scena"), true, &[&play as &Item, &marker])?,
     ];
     #[cfg(target_os = "macos")]
     {
@@ -203,26 +271,29 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &[
                 &about as &Item,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::services(app, Some("Usługi"))?,
+                &PredefinedMenuItem::services(app, Some(lang::t("Usługi").as_str()))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::hide(app, Some("Ukryj VizRS CG Artist"))?,
-                &PredefinedMenuItem::hide_others(app, Some("Ukryj pozostałe"))?,
-                &PredefinedMenuItem::show_all(app, Some("Pokaż wszystkie"))?,
+                &PredefinedMenuItem::hide(app, Some(lang::t("Ukryj VizRS CG Artist").as_str()))?,
+                &PredefinedMenuItem::hide_others(app, Some(lang::t("Ukryj pozostałe").as_str()))?,
+                &PredefinedMenuItem::show_all(app, Some(lang::t("Pokaż wszystkie").as_str()))?,
                 &PredefinedMenuItem::separator(app)?,
                 &quit,
             ],
         )?;
         let window_menu = Submenu::with_items(
             app,
-            "Okno",
+            lang::t("Okno"),
             true,
             &[
-                &PredefinedMenuItem::minimize(app, Some("Minimalizuj"))? as &Item,
-                &PredefinedMenuItem::maximize(app, Some("Powiększ"))?,
+                &PredefinedMenuItem::minimize(app, Some(lang::t("Minimalizuj").as_str()))? as &Item,
+                &PredefinedMenuItem::maximize(app, Some(lang::t("Powiększ").as_str()))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::fullscreen(app, Some("Pełny ekran"))?,
+                &PredefinedMenuItem::fullscreen(app, Some(lang::t("Pełny ekran").as_str()))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::bring_all_to_front(app, Some("Wszystkie na wierzch"))?,
+                &PredefinedMenuItem::bring_all_to_front(
+                    app,
+                    Some(lang::t("Wszystkie na wierzch").as_str()),
+                )?,
             ],
         )?;
         window_menu.set_as_windows_menu_for_nsapp()?;
@@ -254,6 +325,9 @@ pub(crate) fn sync_menu(app: &AppHandle) {
 }
 
 pub(crate) fn on_menu(app: &AppHandle, id: &str) {
+    if let Some(l) = id.strip_prefix("lang:") {
+        return choose_lang(app, l);
+    }
     let target = state(app).target_label();
     if let Some(cmd) = id.strip_prefix("page:") {
         if let Some(l) = target {
@@ -286,9 +360,9 @@ pub(crate) fn on_menu(app: &AppHandle, id: &str) {
             let app2 = app.clone();
             app.dialog()
                 .file()
-                .set_title("Importuj")
+                .set_title(lang::t("Importuj"))
                 .add_filter(
-                    "Paczka, scena, obraz, czcionka",
+                    lang::t("Paczka, scena, obraz, czcionka"),
                     &[
                         "cgpack", "json", "png", "jpg", "jpeg", "webp", "gif", "svg", "mp4",
                         "webm", "ttf", "otf", "woff", "woff2",
@@ -324,16 +398,16 @@ pub(crate) fn on_menu(app: &AppHandle, id: &str) {
                 return;
             }
             app.dialog()
-                .message("Niezapisane zmiany sceny zostaną utracone.")
-                .title("Wczytać scenę ponownie?")
+                .message(lang::t("Niezapisane zmiany sceny zostaną utracone."))
+                .title(lang::t("Wczytać scenę ponownie?"))
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Wczytaj ponownie".into(),
-                    "Anuluj".into(),
+                    lang::t("Wczytaj ponownie"),
+                    lang::t("Anuluj"),
                 ))
                 .parent(&w)
                 .show_with_result(move |r| {
-                    if r == MessageDialogResult::Custom("Wczytaj ponownie".into())
+                    if r == MessageDialogResult::Custom(lang::t("Wczytaj ponownie"))
                         || r == MessageDialogResult::Ok
                     {
                         let _ = w.eval("location.reload()");

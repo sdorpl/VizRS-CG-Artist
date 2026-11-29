@@ -15,6 +15,7 @@ mod deploy;
 mod gpu;
 mod http;
 mod ipc;
+mod lang;
 mod local;
 mod menu;
 mod paths;
@@ -35,7 +36,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::{DownloadEvent, PageLoadEvent};
 #[cfg(not(target_os = "linux"))]
 use tauri::window::Color;
@@ -198,7 +199,7 @@ fn eval_in(app: &AppHandle, label: &str, js: &str) {
 fn error(app: &AppHandle, msg: &str) {
     eprintln!("{msg}");
     app.dialog()
-        .message(msg.to_string())
+        .message(lang::tr(msg))
         .title("VizRS CG Artist")
         .kind(MessageDialogKind::Error)
         .show(|_| {});
@@ -215,6 +216,9 @@ fn ask(
     text: String,
     buttons: Vec<String>,
 ) {
+    // teksty przysyła strona po polsku (jej kod) – przekład słownikiem okna (dokładny tekst albo wzorzec)
+    let (title, text) = (lang::tr(&title), lang::tr(&text));
+    let buttons: Vec<String> = buttons.iter().map(|b| lang::tr(b)).collect();
     let last = buttons.len().saturating_sub(1);
     let reply = {
         let app = app.clone();
@@ -420,6 +424,8 @@ fn start_remote(
 // ------------------------------------------------------------------ start
 
 fn main() {
+    // język menu i okien dialogowych (ten sam słownik co strona web/; lang.rs)
+    lang::init(&[("en", include_str!("../web/i18n-en.js"))]);
     // akceleracja WebKitGTK: zmienne środowiska przed startem GTK i przed powstaniem wątków (gpu.rs)
     let gpu_note = gpu::prepare(None);
     if !gpu_note.is_empty() {

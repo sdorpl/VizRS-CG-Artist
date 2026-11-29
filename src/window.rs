@@ -8,12 +8,12 @@ pub(crate) const BACKGROUND: Color = Color(0x15, 0x17, 0x1a, 0xff);
 
 /// Most strony: `window.__vizrsPost(tekst)` → komenda `ipc`. `window.ipc` należy w Tauri do wry/Tauri
 /// (niezapisywalny), więc strona (`web/native.js`) i okno połączenia wołają `__vizrsPost`.
-/// `os` – strona dobiera do systemu czcionkę, przyciski okien i paski przewijania. `px` – pikseli ekranu na piksel CSS
+/// `lang: true` – język wybiera menu okna (strona chowa swoją listę, i18n.js). `os` – strona dobiera do systemu czcionkę, przyciski okien i paski przewijania. `px` – pikseli ekranu na piksel CSS
 /// przy interfejsie 100 % (`scale::screen_scale`), `zoom` – powiększenie interfejsu: „1:1” kanwy liczy z `px × zoom`
 /// (`devicePixelRatio` przy skali ułamkowej kłamie – 2 zamiast 1.25 na Waylandzie, 1 przez XWayland).
 pub(crate) const IPC_SHIM: &str = r#"(() => {
   window.__vizrsPost = (m) => { window.__TAURI_INTERNALS__.invoke('ipc', { body: String(m) }).catch((e) => console.error('ipc', e)); };
-  window.__vizrsShell = { version: '__VERSION__', app: 'cg-artist', os: '__OS__', px: __PX__, zoom: __ZOOM__ };
+  window.__vizrsShell = { version: '__VERSION__', app: 'cg-artist', os: '__OS__', px: __PX__, zoom: __ZOOM__, lang: true };
 })();"#;
 
 pub(crate) fn script(zoom: f64) -> String {
@@ -100,6 +100,8 @@ pub(crate) fn open_artist(app: &AppHandle, pending: Option<PathBuf>) {
     if let Some(win) = state(app).wins.get_mut(&label) {
         win.maximize = maximize;
     }
+    // język strony = język okna (menu Widok → Język; lang.rs)
+    let url = lang::with_lang(&url);
     let parsed = match url.parse() {
         Ok(u) => u,
         Err(_) => return error(app, "zły adres strony"),
@@ -249,13 +251,17 @@ pub(crate) fn open_connect(app: &AppHandle) {
         CONNECT,
         WebviewUrl::App("connect.html".into()),
     ))
-    .title("Połącz z serwerem")
+    .title(lang::t("Połącz z serwerem"))
     .inner_size(520.0, 520.0)
     .resizable(false)
     .maximizable(false)
     .minimizable(parent.is_none())
     .center()
-    .initialization_script(format!("{}\n{data}", script(1.0)));
+    .initialization_script(format!(
+        "{}\n{data}\n{}",
+        script(1.0),
+        lang::page_script(include_str!("../web/i18n.js"))
+    ));
     if let Some(p) = &parent {
         b = match b.parent(p) {
             Ok(b) => b,
@@ -461,7 +467,7 @@ pub(crate) fn on_download(app: &AppHandle, ev: DownloadEvent<'_>) -> bool {
             let app2 = app.clone();
             app.dialog()
                 .file()
-                .set_title("Zapisz plik")
+                .set_title(lang::t("Zapisz plik"))
                 .set_file_name(&name)
                 .save_file(move |f| {
                     if let Some(dst) = f.and_then(|f| f.into_path().ok()) {

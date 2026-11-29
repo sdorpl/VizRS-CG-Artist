@@ -40,6 +40,8 @@ jobs:
           path: cg
       - name: Moduły strony zgodne z CG System
         run: tools/sync-cg.sh --check cg
+      - name: Słowniki języków interfejsu
+        run: sh tools/i18n-check.sh
       - name: Wersja CG System dla zasad pakietu
         id: zasady
         run: echo "ref=$(cat docs/ZASADY_CG_SYSTEM)" >> "$GITHUB_OUTPUT"

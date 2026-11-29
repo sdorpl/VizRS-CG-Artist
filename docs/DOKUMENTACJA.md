@@ -90,7 +90,7 @@ Błędne argumenty: komunikat na stderr, kod wyjścia 1.
 |---|---|
 | Plik | Nowe okno (CmdOrCtrl+Shift+N) · Nowa scena · Importuj… (CmdOrCtrl+O) · Zapisz (Ctrl+S) · Eksportuj scenę (.cgpack)… · Paczka .cgpack… · Wyślij na serwer… · Połącz z serwerem… (CmdOrCtrl+Shift+K) · Zamknij okno (CmdOrCtrl+W) · Zakończ (Linux: Ctrl+Q; Windows: bez skrótu – Alt+F4 zamyka okno) |
 | Edycja | Cofnij (Ctrl+Z) · Ponów (Ctrl+Y) · Duplikuj (Ctrl+D) · Usuń (Delete) |
-| Widok | Dopasuj kanwę (Shift+1) · Kanwa 100% (Shift+2) · Kanwa do zaznaczenia (Shift+3) · Panel drzewa (Ctrl+1) · Panel właściwości (Ctrl+2) · Oś czasu (Ctrl+3) · Tylko kanwa (Tab) · Powiększ interfejs (CmdOrCtrl+=) · Pomniejsz interfejs (CmdOrCtrl+−) · Interfejs 100% (CmdOrCtrl+0) · Wczytaj ponownie (F5; przy niezapisanych zmianach najpierw pytanie) · Pełny ekran (F11) · Narzędzia deweloperskie (tylko z `VIZRS_DEVTOOLS=1`) |
+| Widok | Dopasuj kanwę (Shift+1) · Kanwa 100% (Shift+2) · Kanwa do zaznaczenia (Shift+3) · Panel drzewa (Ctrl+1) · Panel właściwości (Ctrl+2) · Oś czasu (Ctrl+3) · Tylko kanwa (Tab) · Powiększ interfejs (CmdOrCtrl+=) · Pomniejsz interfejs (CmdOrCtrl+−) · Interfejs 100% (CmdOrCtrl+0) · Język · Language · Wczytaj ponownie (F5; przy niezapisanych zmianach najpierw pytanie) · Pełny ekran (F11) · Narzędzia deweloperskie (tylko z `VIZRS_DEVTOOLS=1`) |
 | Scena | Odtwórz / zatrzymaj (Spacja) · Dodaj marker (M) |
 | Pomoc | Pokaż logi · Otwórz katalog danych · Sprawdź aktualizacje · O programie |
 
@@ -377,4 +377,12 @@ Okno ma wyglądać i zachowywać się jak program systemu, nie jak strona w prze
 | Okno „Połącz z serwerem” | okno dialogowe: stały rozmiar, wyśrodkowane, nad oknem Artist (okno podrzędne), bez paska menu programu (Windows, Linux), kolejność przycisków systemu | | |
 
 Kanwa (`#stage`) rysuje dokładnie jak antena (`renderer.js`); wygląd interfejsu wokół niej daje rdzeń `vizrs-ui.css`.
+
+## 15. Język interfejsu
+
+Interfejs VizRS CG Artist obsługuje wiele języków (obecnie polski i angielski). Językiem źródłowym w kodzie programu i widokach jest polski, a przekład zapewnia słownik `web/i18n-en.js` (dodanie nowego języka to utworzenie odpowiedniego słownika bez zmian w kodzie widoków). Rdzeń tłumaczeń `web/i18n.js` oraz moduł okna `src/lang.rs` są kopiowane z repozytorium VizRS CG System za pomocą skryptu `tools/sync-cg.sh`. Kompletność słowników weryfikuje bramka `tools/i18n-check.sh` uruchamiana w CI.
+
+W oknie aplikacji językiem steruje menu **Widok → Język · Language**. Pozycja **Auto** dopasowuje język do ustawień systemu operacyjnego (Linux: zmienne `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`; macOS: `AppleLanguages`; Windows: `LocaleName`). Wybór ręczny jest zapisywany w pliku `lang` w katalogu konfiguracji pakietu (`~/.config/vizrs`, `%APPDATA%\VizRS`, `~/Library/Application Support/VizRS` lub `VIZRS_CONFIG`), który jest wspólny dla okien wszystkich aplikacji pakietu VizRS. Język można również wymusić zmienną środowiskową `VIZRS_LANG` (kod języka lub `auto`). Okno przekazuje wybrany język stronie przez parametr `?lang=`.
+
+Gdy strona edytora zostanie otwarta bezpośrednio w przeglądarce, lista wyboru języka pojawia się w pasku strony. W oknie aplikacji lista ta jest automatycznie ukrywana, ponieważ wyborem zarządza menu okna.
 
