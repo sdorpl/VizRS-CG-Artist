@@ -2,10 +2,10 @@
 
 > Aktualizuj w tym samym commicie, który zmienia stan.
 >
-> **Ostatnia aktualizacja:** 2026-11-28
+> **Ostatnia aktualizacja:** 2026-11-29
 
 ## Bieżący etap
-**Wydanie 26.11.12** (2026-11-24): logowanie kontem panelu VizRS CG Playout w oknie „Połącz z serwerem”, walidacja `vizrs-model` (VizRS CG System v26.11.12) w magazynie lokalnym. Po wydaniu w `main`: wydanie z bramką CI (`release.yml` → `ci.yml`), zasady pakietu z CG System 60f0fa1 (najpierw graf wiedzy) – bez nowego wydania.
+**Wydanie 26.11.13** (2026-11-29): CSP strony bez skryptów inline (LUKI #14), audyt zależności, `cookie`/`url` po poprawkach RustSec, moduły strony z VizRS CG System e873624. 26.11.12 – logowanie kontem panelu VizRS CG Playout w oknie „Połącz z serwerem”, walidacja `vizrs-model` w magazynie lokalnym.
 
 Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri 2 (Linux, Windows, macOS) od 0.3.0 (2026-11-07). Plan źródłowy: `../VizRS CG System/docs/plany/PLAN-artist-osobny.md`. Od 26.11.x prace idą wg planów strony Artist (lista w [docs/README.md](README.md)), numeracja wydań rok.miesiąc.rewizja; wersje sąsiadów – `ZGODNOSC.md` w [sdorpl/VizRS](https://github.com/sdorpl/VizRS/blob/main/ZGODNOSC.md).
 
