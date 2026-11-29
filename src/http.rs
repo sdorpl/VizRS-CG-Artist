@@ -208,6 +208,24 @@ pub fn read_request(r: &mut impl BufRead) -> Result<Request, (u16, String)> {
     Ok(req)
 }
 
+/// CSP stron HTML (strona Artist, strony serwera przez pośrednika) – jak `PAGE_CSP` w VizRS CG System:
+/// skrypty tylko z plików (`script-src 'self'` – bez skryptów inline i `eval`), style inline zostają
+/// (sceny i edytor ustawiają `style`), obrazy i wideo scen z dowolnego adresu, fonty Google z `renderer.js`,
+/// `ipc:` i `ipc.localhost` – most okna (Tauri). Odpowiedź z własnym CSP zostaje przy nim.
+pub const PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+font-src 'self' data: https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; \
+connect-src 'self' data: blob: ipc: http://ipc.localhost; worker-src 'self'; manifest-src 'self'; frame-src 'self'; \
+object-src 'none'; base-uri 'self'; form-action 'self'";
+
+/// Czy odpowiedź dostaje [`PAGE_CSP`]: strona HTML bez własnego nagłówka CSP.
+fn needs_csp(res: &Response) -> bool {
+    res.ctype.starts_with("text/html")
+        && !res
+            .headers
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case("content-security-policy"))
+}
+
 fn write_head(s: &mut TcpStream, res: &Response, len: Option<usize>) -> std::io::Result<()> {
     let mut h = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n",
@@ -215,6 +233,9 @@ fn write_head(s: &mut TcpStream, res: &Response, len: Option<usize>) -> std::io:
         reason(res.status),
         res.ctype
     );
+    if needs_csp(res) {
+        h.push_str(&format!("Content-Security-Policy: {PAGE_CSP}\r\n"));
+    }
     if let Some(n) = len {
         h.push_str(&format!("Content-Length: {n}\r\nConnection: close\r\n"));
     }
@@ -331,6 +352,25 @@ pub fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn csp_only_for_pages_without_own() {
+        assert!(needs_csp(&Response::new(
+            200,
+            "text/html; charset=utf-8",
+            vec![]
+        )));
+        assert!(!needs_csp(&Response::new(
+            200,
+            "text/javascript; charset=utf-8",
+            vec![]
+        )));
+        let mut own = Response::new(200, "text/html; charset=utf-8", vec![]);
+        own.headers
+            .push(("Content-Security-Policy", "sandbox".into()));
+        assert!(!needs_csp(&own));
+        assert!(PAGE_CSP.contains("script-src 'self';") && !PAGE_CSP.contains("unsafe-eval"));
+    }
 
     fn parse(raw: &str) -> Result<Request, (u16, String)> {
         read_request(&mut std::io::Cursor::new(raw.as_bytes().to_vec()))

@@ -86,6 +86,19 @@ pub fn cg_version() -> &'static str {
 mod tests {
     use super::*;
 
+    /// Każdy `<script>` strony ma `src` – CSP (`script-src 'self'`, `http::PAGE_CSP`) zatrzymałby skrypt inline.
+    #[test]
+    fn page_has_no_inline_scripts() {
+        let html = std::str::from_utf8(get("/artist").unwrap().0).unwrap();
+        for tag in html.split("<script").skip(1) {
+            assert!(
+                tag[..tag.find('>').unwrap()].contains("src="),
+                "skrypt inline"
+            );
+        }
+        assert!(get("/shell-class.js").is_some());
+    }
+
     #[test]
     fn page_and_modules() {
         let (html, t) = get("/artist").unwrap();
