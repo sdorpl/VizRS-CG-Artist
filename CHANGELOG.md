@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+## 26.11.15 – 2026-11-29
+
 - **Wielojęzyczny interfejs (sdorpl/VizRS PLAN-i18n I4).** Edytor jest po polsku albo po angielsku: w oknie język wybiera menu **Widok → Język · Language** („Auto” = język systemu; wybór w pliku `lang` katalogu konfiguracji pakietu, wspólny dla okien pakietu; `VIZRS_LANG`), okno przekazuje go stronie. Menu, okno połączenia, pytania strony i okna dialogowe w języku okna. Polski zostaje językiem źródłowym. Słownik `web/i18n-en.js`; z VizRS CG System (`tools/sync-cg.sh`) dochodzą `web/i18n.js`, `src/lang.rs` i `tools/i18n-extract.mjs`; bramka `tools/i18n-check.sh` w CI. Wymaga plików VizRS CG System 26.11.18 tylko do synchronizacji – działa z każdą wersją serwera `vizrs`.
 - **Zasady pakietu (Z11):** UI jest wielojęzyczne – nowy tekst UI wchodzi z przekładem w każdym słowniku `i18n-<kod>.js`.
 - **Wydanie: `SHA256SUMS.txt` z nazwami plików z wydania.** Paczki z bundlera Tauri mają spacje w nazwach („VizRS CG Artist_…”), a GitHub zapisuje je z kropkami – sumy liczone przed wgraniem nie pasowały do plików (VizRS AppManager nie mógł sprawdzić paczek, `sha256sum -c` też nie). Pliki dostają nazwy z kropkami przed liczeniem sum.
