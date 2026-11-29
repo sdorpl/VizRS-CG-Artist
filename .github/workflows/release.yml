@@ -36,7 +36,7 @@ jobs:
       pre: ${{ steps.w.outputs.pre }}
       latest: ${{ steps.w.outputs.latest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Wersja = Cargo.toml = tauri.conf.json
         id: w
         env:
@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # paczki bundlera z joba build (ci.yml): artefakty vizrs-cg-artist-<system>
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: raw
           pattern: 'vizrs-cg-artist-*'
@@ -85,7 +85,7 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.draft and .name == \"$TAG\") | .id" |
             xargs -r -I{} gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/{}"
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.wersja.outputs.tag }}
           # znacznik tworzony przy publikacji wskazuje zbudowany commit, nie gałąź domyślną

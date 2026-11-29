@@ -23,7 +23,7 @@ jobs:
   gate:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2   # tools/check-docs.sh porównuje CHANGELOG z HEAD~1
       - name: Biblioteki okna
@@ -33,7 +33,7 @@ jobs:
       - name: Wersja CG System dla modułów strony
         id: cg
         run: echo "ref=$(cat web/CG_SYSTEM)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: sdorpl/VizRS-CG-System
           ref: ${{ steps.cg.outputs.ref }}
@@ -43,7 +43,7 @@ jobs:
       - name: Wersja CG System dla zasad pakietu
         id: zasady
         run: echo "ref=$(cat docs/ZASADY_CG_SYSTEM)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: sdorpl/VizRS-CG-System
           ref: ${{ steps.zasady.outputs.ref }}
@@ -81,7 +81,7 @@ jobs:
     steps:
       - name: Bez zamiany końców wierszy (Windows – strona w binarce bajt w bajt jak na Linuksie)
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Biblioteki okna (Linux)
@@ -89,7 +89,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends $LINUX_DEPS xvfb xauth dbus-x11 desktop-file-utils
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: cargo build --release --locked
@@ -124,7 +124,7 @@ jobs:
         run: |
           bin=target/release/vizrs-cg-artist; [ -f "$bin.exe" ] && bin="$bin.exe"
           node tests/e2e/smoke.js "$bin"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vizrs-cg-artist-${{ matrix.name }}
@@ -147,7 +147,7 @@ jobs:
       LIBGL_ALWAYS_SOFTWARE: "1"
       NO_AT_BRIDGE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Biblioteki okna, Xvfb
         run: |
           sudo apt-get update
@@ -155,7 +155,7 @@ jobs:
       - name: Wersja CG System
         id: cg
         run: echo "ref=$(cat web/CG_SYSTEM)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: sdorpl/VizRS-CG-System
           ref: ${{ steps.cg.outputs.ref }}
@@ -165,7 +165,7 @@ jobs:
         run: cargo build --release --locked
         working-directory: cg/source
       - run: cargo build --release --locked
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Test w działaniu
