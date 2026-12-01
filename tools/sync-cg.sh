@@ -5,6 +5,7 @@
 # Domyślnie ../VizRS CG System. Wersja źródła: web/CG_SYSTEM (pełny commit CG System – CI pobiera go do --check). Zmiana rysowania zawsze najpierw w CG System, potem tu ten skrypt.
 # Także rdzeń języków interfejsu (web/i18n.js) i jego narzędzie (tools/i18n-extract.mjs; słownik web/i18n-en.js jest tutejszy).
 # Także moduły okna wspólne dla okien pakietu (src/gpu.rs, src/scale.rs, src/screen.rs, src/conn_url.rs ← source/shell/src/).
+# Także informacja o aktualizacji AppImage (tools/appimage-update-info.sh ← deploy/appimage/update-info.sh; workflow wydania).
 # artist.html, editor/, native.js i native.css NIE są tu kopiowane – od wydzielenia (2026-11-07) należą do tego repo.
 set -e
 CHECK=
@@ -25,6 +26,9 @@ I18N_TOOL="$TOP/tools/i18n-extract.mjs"
 # wektory reguł plików paczki – czyta je test `deploy.rs` (te same przypadki co tests/cgpack.mjs w CG System)
 VEC_SRC="$CG/source/tests/vectors/cgpack-placer.json"
 VEC_DST="$TOP/tests/cgpack-placer.json"
+# informacja o aktualizacji AppImage (.upd_info, .zsync) – ten sam skrypt w wydaniach całego pakietu
+UPD_SRC="$CG/deploy/appimage/update-info.sh"
+UPD="$TOP/tools/appimage-update-info.sh"
 
 # fonts.css – to samo, co serwer `vizrs` podaje pod /fonts/fonts.css (src/fonts.rs + fonts_data.rs)
 fonts_css() {
@@ -53,6 +57,7 @@ if [ -n "$CHECK" ]; then
   done
   cmp -s "$VEC_SRC" "$VEC_DST" || { echo "różni się: tests/cgpack-placer.json" >&2; bad=1; }
   cmp -s "$I18N_TOOL_SRC" "$I18N_TOOL" || { echo "różni się: tools/i18n-extract.mjs" >&2; bad=1; }
+  cmp -s "$UPD_SRC" "$UPD" || { echo "różni się: tools/appimage-update-info.sh" >&2; bad=1; }
   for f in $WINDOW; do cmp -s "$WINDOW_SRC/$f" "$TOP/src/$f" || { echo "różni się: src/$f" >&2; bad=1; }; done
   fonts_css | cmp -s - "$DST/fonts/fonts.css" || { echo "różni się: web/fonts/fonts.css" >&2; bad=1; }
   # nic poza listą (stare fonty po zmianie w CG System)
@@ -67,6 +72,7 @@ mkdir -p "$DST"
 for f in $SHARED; do cp "$SRC/$f" "$DST/$f"; done
 mkdir -p "$(dirname "$VEC_DST")"; cp "$VEC_SRC" "$VEC_DST"
 cp "$I18N_TOOL_SRC" "$I18N_TOOL"
+cp "$UPD_SRC" "$UPD"
 for f in $WINDOW; do cp "$WINDOW_SRC/$f" "$TOP/src/$f"; done
 rm -rf "$DST/fonts"
 for f in $(font_files); do mkdir -p "$DST/$(dirname "$f")"; cp "$SRC/$f" "$DST/$f"; done

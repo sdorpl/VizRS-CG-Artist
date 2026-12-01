@@ -3,6 +3,7 @@ name: Release
 #   ręcznie bez `publish` – szkic; z `publish` – wydanie i znacznik na commicie z wybranej gałęzi.
 #   paczki bundlera Tauri: Linux (.deb, .rpm, .AppImage – Ubuntu 22.04+, WebKitGTK 4.1), Windows (.msi, instalator
 #   NSIS .exe; WebView2), macOS (.dmg, 11.0+; bez podpisu Apple) – jedno wydanie, nazwy z wersją i systemem.
+#   AppImage z informacją o aktualizacji i .zsync (tools/appimage-update-info.sh – Gear Lever, AppImageUpdate, AppManager).
 #   sumy SHA256SUMS.txt. Wersja z łącznikiem (v26.12.1-rc1) = wydanie wstępne.
 # Bramka: CI (ci.yml przez workflow_call) – fmt, clippy, testy, zgodność z CG System, paczki bundlera z testem dymnym
 # na trzech systemach i e2e. Wydanie dostaje paczki z joba build tego przebiegu (bez drugiej budowy), tylko gdy CI zielone.
@@ -57,6 +58,11 @@ jobs:
     needs: [wersja, ci]
     runs-on: ubuntu-latest
     steps:
+      # skrypt informacji o aktualizacji AppImage (kopia z CG System, tools/sync-cg.sh)
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/appimage-update-info.sh
+          sparse-checkout-cone-mode: false
       # paczki bundlera z joba build (ci.yml): artefakty vizrs-cg-artist-<system>
       - uses: actions/download-artifact@v8
         with:
@@ -77,6 +83,11 @@ jobs:
           for f in dist/*\ *; do [ -e "$f" ] && mv "$f" "$(printf %s "$f" | tr ' ' .)"; done
           ls dist/*.AppImage dist/*.deb dist/*.msi dist/*-setup.exe dist/*.dmg >/dev/null || { echo "::error::niepełny zestaw paczek"; exit 1; }
           chmod +x dist/*.AppImage
+          # informacja o aktualizacji (.upd_info) i .zsync – aktualizacja przez Gear Lever / AppImageUpdate
+          # i VizRS AppManagera; przed sumami (suma obejmuje wpisaną informację)
+          sudo apt-get install -y -q --no-install-recommends zsync
+          tools/appimage-update-info.sh dist/VizRS.CG.Artist_"$V"_amd64.AppImage \
+            'gh-releases-zsync|sdorpl|VizRS-CG-Artist|latest|VizRS.CG.Artist_*_amd64.AppImage.zsync'
           ls -la dist
       - name: Sumy kontrolne
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
@@ -99,6 +110,6 @@ jobs:
           generate_release_notes: true
           files: dist/*
           body: |
-            **Debian / Ubuntu 22.04+:** `sudo apt install ./*_amd64.deb`; Fedora: `.rpm`; inne dystrybucje: `.AppImage`.
+            **Debian / Ubuntu 22.04+:** `sudo apt install ./*_amd64.deb`; Fedora: `.rpm`; inne dystrybucje: `.AppImage` (aktualizacje przez Gear Lever, AppImageUpdate albo VizRS AppManager – plik `.zsync` obok).
             **Windows 10/11:** `.msi` albo instalator `-setup.exe` (WebView2 pobiera się sam, jeśli go brak).
             **macOS 11+ (Apple Silicon):** `.dmg`; program bez podpisu Apple – pierwsze uruchomienie: prawy klik → Otwórz. Trio i wyjście dla OBS: [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System).
