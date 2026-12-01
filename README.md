@@ -1,3 +1,5 @@
+**Polski** · [English](README.en.md)
+
 # VizRS CG Artist
 
 Samodzielny edytor grafik i animacji pakietu VizRS – projektowanie scen dla [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System)

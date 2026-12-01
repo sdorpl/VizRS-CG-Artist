@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+- **Instrukcje po angielsku:** przekład README i instrukcji użytkownika (`README.en.md`) z przełącznikiem języka w pierwszym wierszu; GitHub domyślnie pokazuje polski. Bramka `tools/check-en.sh` (w `tools/check-docs.sh`) zatrzymuje zmianę polskiego źródła bez przekładu (zasada pakietu Z11).
+
 ## 26.11.16 – 2026-11-29
 
 - **Wydanie wielojęzycznego edytora (zmiany z 26.11.15 niżej).** Znacznik `v26.11.15` został bez wydania: testy okna i edytora sprawdzają polskie napisy, a runnery CI mają system po angielsku. Testy wymuszają teraz polski (przeglądarka `locale: pl-PL`, okna `VIZRS_LANG=pl`). Moduły strony i okna z VizRS CG System 26.11.19.
