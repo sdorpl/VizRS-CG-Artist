@@ -5,6 +5,7 @@ VizRSI18n.add('en', {
   "– na antenie: {x1}{skip}{vsel} · scena przesunięta o": "– on air: {x1}{skip}{vsel} · scene offset by",
   "– nie ma w show": "– not in show",
   "– od razu w trybie „Ustaw z kanwy”": "– immediately in \"Set from canvas\" mode",
+  "– opis pól ({kept}) zostaje z tej sceny": "– field descriptions ({kept}) kept from this scene",
   "– preset ruchu też zmienia tę właściwość (składają się)": "– animation preset also changes this property (they combine)",
   "– przeciągnij scenę (strzałki: 1 px, Shift: 10 px) · gdy na antenie: {x1}{skip} · reguła": "– drag scene (arrow keys: 1 px, Shift: 10 px) · when on air: {x1}{skip} · rule",
   "– przeciągnij, aby zmienić": "– drag to change",

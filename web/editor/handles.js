@@ -1,7 +1,7 @@
 // Artist – uchwyty, wyrównywanie, menu kontekstowe kanwy i schowek, edycja tekstu na kanwie, zaznaczanie ramką.
 
 import { html, setHtml } from '/dom.js';
-import { TYPES, propAt } from '/renderer.js';
+import { TYPES, propAt, walk } from '/renderer.js';
 import { $, $$, anchorOff, checkpoint, esc, isLocked, locate, num, originOf, parentXf, plElem, player, save, scale, scene, scl, selAll, selId, selNode, setLastArea, setSelId, setSelMore, shiftNode, stage, t, toLocal, toast, topSel } from './core.js';
 import { renderProps, renderTree, syncProps } from './props.js';
 import { renderTimeline, tlAction } from './timeline.js';
@@ -183,13 +183,19 @@ function alignOp(op) {
   refresh(); syncProps(); renderTimeline(); updateSel();
 }
 // ------------------------------------------------------------ menu kontekstowe kanwy i schowek elementów (K4)
-// Prawy klik na elemencie (zaznacza go, jeśli nie był) albo na pustym miejscu. Schowek elementów: localStorage okna
-// (`vizrs.clipNodes`) – działa między scenami i oknami; wklejenie w korzeń sceny w tym samym miejscu na ekranie
-// (położenie grupy nadrzędnej doliczone, bez jej obrotu i skali), w tej samej scenie – przesunięte o 20 px.
+// Prawy klik na elemencie (zaznacza go, jeśli nie był) albo na pustym miejscu kanwy, także na wierszu drzewa. Schowek
+// elementów: localStorage okna (`vizrs.clipNodes`) – działa między scenami i oknami; elementy i grupy z całą zawartością,
+// ruchem i powiązaniami, razem z opisem użytych pól (`fieldMeta`: etykieta, typ, opcje wariantu). Wklejenie w korzeń
+// sceny w tym samym miejscu na ekranie (położenie grupy nadrzędnej doliczone, bez jej obrotu i skali), w tej samej
+// scenie – przesunięte o 20 px; opis pola, który scena docelowa już ma, zostaje jej.
 export function copyNodes(cut) {
   const ids = topSel(); if (!ids.length) return;
   const nodes = ids.map((id) => { const L = locate(id), o = originOf(L.parent?.id || null); return { node: structuredClone(L.node), ox: o.x, oy: o.y }; });
-  try { localStorage.setItem('vizrs.clipNodes', JSON.stringify({ scene: scene.id, nodes })); } catch { toast('Schowek: za dużo danych', true); return; }
+  const meta = {};
+  walk(nodes.map((x) => x.node), (x) => {
+    for (const f of [...Object.values(x.fields || {}), x.showIf?.field]) if (f && scene.fieldMeta?.[f]) meta[f] = structuredClone(scene.fieldMeta[f]);
+  });
+  try { localStorage.setItem('vizrs.clipNodes', JSON.stringify({ scene: scene.id, nodes, meta })); } catch { toast('Schowek: za dużo danych', true); return; }
   if (cut) {
     if (ids.some(isLocked)) { toast('Element jest zablokowany – nie można wyciąć', true); return; }
     treeOp('del'); toast(`Wycięto: ${ids.length} ${plElem(ids.length)}`);
@@ -201,6 +207,14 @@ export function pasteNodes() {
   if (!clip?.nodes?.length) { toast('Schowek elementów jest pusty', true); return; }
   checkpoint();
   const same = clip.scene === scene.id, ids = [];
+  let kept = 0; // pola, które scena docelowa już opisuje inaczej
+  if (!same && clip.meta && typeof clip.meta === 'object') {
+    for (const [f, m] of Object.entries(clip.meta)) {
+      if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+      if (scene.fieldMeta?.[f]) { if (JSON.stringify(scene.fieldMeta[f]) !== JSON.stringify(m)) kept++; continue; }
+      (scene.fieldMeta ||= {})[f] = m;
+    }
+  }
   for (const { node, ox, oy } of clip.nodes) {
     const c = cloneNode(node);
     if (same && !/_kopia$/.test(c.name || '')) c.name = (c.name || c.type) + '_kopia';
@@ -210,7 +224,7 @@ export function pasteNodes() {
   setSelId(ids[0]); setSelMore(ids.slice(1));
   player.setScene(scene); player.seek(t);
   renderTree(); renderProps(); renderTimeline();
-  toast(`Wklejono: ${ids.length} ${plElem(ids.length)}`);
+  toast(`Wklejono: ${ids.length} ${plElem(ids.length)}` + (kept ? ` – opis pól (${kept}) zostaje z tej sceny` : ''));
 }
 const hasClip = () => { try { return !!JSON.parse(localStorage.getItem('vizrs.clipNodes') || 'null')?.nodes?.length; } catch { return false; } };
 export function selectAllNodes() { const ids = scene.nodes.map((n) => n.id).filter((id) => !isLocked(id)); select(ids[0], ids.slice(1)); }
@@ -246,16 +260,17 @@ function nodesAt(x, y) {
   }
   return out;
 }
-function ctxMenu(e) {
-  const m = $('#ctxMenu'), hit = hitNode(e.clientX, e.clientY);
-  if (hit && !selAll().includes(hit.dataset.id)) select(hit.dataset.id);
-  const k = topSel().length, n = selNode(), under = nodesAt(e.clientX, e.clientY);
+/** `row` – id wiersza drzewa (pusty – wiersz sceny); bez niego element pod kursorem na kanwie. */
+function ctxMenu(e, row) {
+  const m = $('#ctxMenu'), hit = row === undefined ? hitNode(e.clientX, e.clientY)?.dataset.id : row;
+  if (hit && !selAll().includes(hit)) select(hit);
+  const k = topSel().length, n = selNode(), under = row === undefined ? nodesAt(e.clientX, e.clientY) : [];
   const b = (act, label, key = '', off = false) => html`<button data-cx="${act}" ${off ? 'disabled' : ''}><span>${label}</span>${key ? html`<kbd>${key}</kbd>` : ''}</button>`;
   const nm = (id) => locate(id)?.node.name || locate(id)?.node.type || id;
   let h = '';
   if (hit && k) {
     const P = n && locate(n.id)?.parent;
-    h = html`${h}${b('dup', 'Duplikuj', 'Ctrl+D')}${b('copy', 'Kopiuj', 'Ctrl+C')}${b('cut', 'Wytnij', 'Ctrl+X')}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('del', 'Usuń', 'Del')}${html`<hr>`}${b('group', 'Grupuj', 'Ctrl+G', k < 2)}${b('ungroup', 'Rozgrupuj', 'Ctrl+Shift+G', !(k === 1 && n?.type === 'group'))}${html`<hr>`}${html`<div class="h4">Kolejność</div>`}${b('front', 'Na wierzch')}${b('zup', 'Wyżej')}${b('zdown', 'Niżej')}${b('back', 'Na spód')}${html`<hr>`}${html`<div class="h4">Wyrównaj (pasek: względem)</div>`}${b('al:l', 'Lewe krawędzie')}${b('al:cx', 'Środki w poziomie')}${b('al:r', 'Prawe krawędzie')}${b('al:t', 'Górne krawędzie')}${b('al:cy', 'Środki w pionie')}${b('al:b', 'Dolne krawędzie')}${html`<hr>`}${b('lock', 'Zablokuj / odblokuj')}${b('hide', 'Ukryj / pokaż')}${b('parent', P ? `Zaznacz grupę „${nm(P.id)}”` : 'Zaznacz grupę nadrzędną', 'dwuklik', !P)}${b('tree', 'Pokaż w drzewie')}`;
+    h = html`${h}${b('dup', 'Duplikuj', 'Ctrl+D')}${b('copy', 'Kopiuj', 'Ctrl+C')}${b('cut', 'Wytnij', 'Ctrl+X')}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('del', 'Usuń', 'Del')}${html`<hr>`}${b('group', 'Grupuj', 'Ctrl+G', k < 2)}${b('ungroup', 'Rozgrupuj', 'Ctrl+Shift+G', !(k === 1 && n?.type === 'group'))}${html`<hr>`}${html`<div class="h4">Kolejność</div>`}${b('front', 'Na wierzch')}${b('zup', 'Wyżej')}${b('zdown', 'Niżej')}${b('back', 'Na spód')}${html`<hr>`}${html`<div class="h4">Wyrównaj (pasek: względem)</div>`}${b('al:l', 'Lewe krawędzie')}${b('al:cx', 'Środki w poziomie')}${b('al:r', 'Prawe krawędzie')}${b('al:t', 'Górne krawędzie')}${b('al:cy', 'Środki w pionie')}${b('al:b', 'Dolne krawędzie')}${html`<hr>`}${b('lock', 'Zablokuj / odblokuj')}${b('hide', 'Ukryj / pokaż')}${b('parent', P ? `Zaznacz grupę „${nm(P.id)}”` : 'Zaznacz grupę nadrzędną', 'dwuklik', !P)}${row === undefined ? b('tree', 'Pokaż w drzewie') : ''}`;
     if (under.length > 1) h = html`${h}${html`<hr><div class="h4">Zaznacz pod kursorem</div>`}${under.map((id) => b('pick:' + id, (id === selId ? '● ' : '') + nm(id)))}`;
   } else {
     h = html`${h}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('all', 'Zaznacz wszystko', 'Ctrl+A', !scene.nodes.length)}${html`<hr>`}${b('guides', cv.show ? 'Ukryj prowadnice' : 'Pokaż prowadnice')}${b('refs', rf.on ? 'Ukryj sceny odniesienia' : 'Pokaż sceny odniesienia', 'Shift+R')}${b('fit', 'Dopasuj widok', 'Shift+1')}${html`<hr>`}${b('scene', 'Ustawienia sceny')}`;
@@ -360,6 +375,10 @@ export function init() {
   $('#box').addEventListener('contextmenu', (e) => {
     if (e.target.closest('.vpop, #alignBar, #dockBar')) return;
     e.preventDefault(); setLastArea('canvas'); ctxMenu(e);
+  });
+  $('#tree').addEventListener('contextmenu', (e) => {
+    const it = e.target.closest('.item[data-id]'); if (!it) return;
+    e.preventDefault(); setLastArea('tree'); ctxMenu(e, it.dataset.id);
   });
   $('#ctxMenu').addEventListener('mousedown', (e) => e.stopPropagation());
   $('#ctxMenu').addEventListener('click', (e) => {

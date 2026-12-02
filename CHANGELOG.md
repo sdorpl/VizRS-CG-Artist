@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+- **Kopiowanie elementów i grup między scenami – pełniejsze.** Schowek elementów (Ctrl+C / X / V) zabiera opis użytych pól (`fieldMeta`: etykieta, typ, opcje wariantu), więc wklejone do innej sceny pola i warianty „pokaż, gdy” działają bez ponownego opisywania; opis pola, który scena docelowa już ma, zostaje jej. Menu kontekstowe (kopiuj, wytnij, wklej, grupuj…) także pod prawym klikiem na wierszu drzewa. DOKUMENTACJA §4.
+
 ## 26.12.1 – 2026-12-02
 
 - **Aktualizacja AppImage przez menedżery AppImage (Gear Lever, AppImageUpdate) i VizRS AppManagera.** AppImage edytora ma w sekcji `.upd_info` informację o aktualizacji `gh-releases-zsync|sdorpl|VizRS-CG-Artist|latest|VizRS.CG.Artist_*_amd64.AppImage.zsync`, a wydanie – plik `.zsync` obok (pełna suma pliku, po której menedżer rozpoznaje nową wersję). Wpisuje ją `tools/appimage-update-info.sh` (kopia z VizRS CG System przez `tools/sync-cg.sh`) przed liczeniem `SHA256SUMS.txt`. Ten sam mechanizm czyta VizRS AppManager i aktualizuje taki AppImage na miejscu (sdorpl/VizRS `STYKI.md` §10).

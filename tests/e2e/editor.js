@@ -177,6 +177,16 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     const me = sc1.find((s) => s.id === sceneId);
     ok(me.fieldMeta?.styl && me.dock?.some((r) => r.target === 'layer:back'), 'zapis: wariant i reguła powiązania', { fm: me.fieldMeta, dock: me.dock });
     ok(!findNode(me.nodes, grp), 'zapis: bez rozgrupowanej grupy');
+
+    // ---- schowek elementów między scenami: kopiuj z menu drzewa (element z wariantem), wklej w nowej scenie
+    await p.click(`#tree .item[data-id="${newId}"]`);
+    await p.click('[data-ptab="dane"]');
+    await p.selectOption('#props select[data-si="field"]', 'styl');
+    await p.click(`#tree .item[data-id="${newId}"]`, { button: 'right' });
+    ok(!(await p.locator('#ctxMenu').isHidden()), 'prawy klik w drzewie: menu kontekstowe');
+    await p.click('#ctxMenu [data-cx="copy"]');
+    const clip = await p.evaluate(() => JSON.parse(localStorage.getItem('vizrs.clipNodes') || 'null'));
+    ok(clip?.nodes?.[0]?.node?.id === newId && clip.meta?.styl?.type === 'select', 'Kopiuj z drzewa: element i opis wariantu w schowku', clip?.meta);
     globalThis.promptAnswer = 'Test e2e';
     await p.click('#bNew'); await sleep(600);
     globalThis.promptAnswer = undefined;
@@ -184,6 +194,15 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     const created = sc2.find((s) => s.name === 'Test e2e');
     ok(sc2.length === sc1.length + 1 && created && (await p.inputValue('#sceneSel')) === created.id, 'Nowa scena: zapisana i otwarta');
     ok(await items().count() === 1, 'nowa scena bez elementów');
+    await p.click('#tree .item[data-id=""]', { button: 'right' });
+    await p.click('#ctxMenu [data-cx="paste"]');
+    await sleep(200);
+    ok(await items().count() === 2, 'Wklej w innej scenie: element w drzewie', await items().count());
+    await p.click('#bSave'); await sleep(600);
+    const pasted = (await api('/api/show')).scenes.find((s) => s.id === created.id);
+    const pn = pasted?.nodes?.[0];
+    ok(pn && pn.id !== newId && pn.props.text === 'Ala ma kota' && pn.fields?.text === 'tytul' && pn.showIf?.field === 'styl', 'zapis: wklejony element z polem i wariantem (nowe id)', pn);
+    ok(pasted?.fieldMeta?.styl?.type === 'select' && pasted.fieldMeta.styl.options?.length > 0, 'zapis: opis wariantu przeniesiony do sceny docelowej', pasted?.fieldMeta);
     await p.click('#bDup'); await sleep(600);
     const sc3 = (await api('/api/show')).scenes;
     ok(sc3.some((s) => s.name === 'Test e2e kopia'), 'Kopia sceny', sc3.map((s) => s.name));
