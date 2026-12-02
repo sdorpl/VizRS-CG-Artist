@@ -1,7 +1,7 @@
 // Test dymny okna Artist na dowolnym systemie (Linux, Windows, macOS), bez serwera vizrs:
 //   node tests/e2e/smoke.js ŚCIEŻKA-DO-PROGRAMU
 // Okno startuje na pustym katalogu danych, strona łączy się z magazynem lokalnym, zapisuje scenę (show.json)
-// i plik od okna (assets/), most odsyła wynik.
+// i plik od okna (assets/), most odsyła wynik. Magazyn działa w osobnym procesie i zwalnia katalog po ostatnim oknie.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -13,7 +13,7 @@ const APP = path.resolve(process.argv[2] || '');
 if (!fs.existsSync(APP)) { console.error('brak programu: ' + APP); process.exit(2); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vizrs-artist-smoke-'));
 const data = path.join(tmp, 'data');
-const env = { ...process.env, VIZRS_CONFIG: path.join(tmp, 'cfg'), XDG_STATE_HOME: path.join(tmp, 'state'), XDG_DATA_HOME: path.join(tmp, 'share'), LOCALAPPDATA: path.join(tmp, 'local') };
+const env = { ...process.env, VIZRS_CONFIG: path.join(tmp, 'cfg'), XDG_STATE_HOME: path.join(tmp, 'state'), XDG_DATA_HOME: path.join(tmp, 'share'), LOCALAPPDATA: path.join(tmp, 'local'), VIZRS_STORE_IDLE: '2' };
 const probe = path.join(tmp, 'probe.js'), out = path.join(tmp, 'out.json');
 fs.writeFileSync(probe, `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +36,11 @@ const ok = (c, m, i) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c ? '' : ' 
 ok(r && r.conn === 'połączono' && r.mode === 'local', 'strona z magazynu lokalnego, połączona', r || { status: p.status, signal: p.signal, stderr: (p.stderr || '').slice(-1500) });
 ok(r && r.scenes === 1 && fs.existsSync(path.join(data, 'show.json')), 'zapis sceny do show.json', r);
 ok(r && r.assets?.includes('kropka.png') && fs.existsSync(path.join(data, 'assets', 'kropka.png')), 'plik od okna w assets/', r);
-ok(!fs.existsSync(path.join(data, '.vizrs.lock')), 'blokada katalogu zwolniona po zamknięciu');
+// magazyn (osobny proces) zwalnia katalog VIZRS_STORE_IDLE s po ostatnim oknie
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+for (let i = 0; i < 100 && fs.existsSync(path.join(data, '.vizrs.lock')); i++) sleepSync(100);
+ok(!fs.existsSync(path.join(data, '.vizrs.lock')), 'blokada katalogu zwolniona, gdy nie zostało żadne okno');
 console.log(`czas do wyniku: ${Date.now() - t0} ms; silnik: ${r?.ua || '?'}`);
-fs.rmSync(tmp, { recursive: true, force: true });
+sleepSync(500); // proces magazynu kończy się po zwolnieniu blokady (Windows: pliki otwarte)
+fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
 process.exit(fail ? 1 : 0);
