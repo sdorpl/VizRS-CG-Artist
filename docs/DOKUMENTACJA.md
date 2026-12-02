@@ -267,7 +267,7 @@ npx --yes @tauri-apps/cli@2 build
 Paczki instalacyjne generowane przez bundler:
 - **Linux:** `.deb`, `.rpm`, `AppImage` (wymaga Ubuntu 22.04+ / WebKitGTK 4.1). W paczkach zawarty jest wpis menu z szablonu `linux/desktop.hbs`, skojarzenia `.cgpack` i plik typów MIME `packaging/pl.vizrs.CgArtist.xml`.
 - **Windows:** instalator NSIS (`.exe`) oraz pakiet `.msi` (WebView2).
-- **macOS:** obraz dysku `.dmg` (wymaga macOS 11.0+, WKWebView).
+- **macOS:** obraz dysku `.dmg` – `_aarch64.dmg` (Apple Silicon) i `_x64.dmg` (Intel, od 26.12.1); wymaga macOS 11.0+, WKWebView.
 
 Strona Artist leży w `web/`. `artist.html` (z modułami skryptu w `web/editor/`), `native.js` i `native.css` rozwija to repo; reszta (moduły rysowania, `ui.css`, `vizrs-ui.css` – wspólny rdzeń wyglądu rodziny VizRS, wzór: panel VizRS CG Playout –, fonty i `fonts.css`)
 to kopie z VizRS CG System – `tools/sync-cg.sh [katalog-CG]` kopiuje, `tools/sync-cg.sh --check` sprawdza identyczność
@@ -278,7 +278,7 @@ Testy jednostkowe: `cargo test` (52/52).
 
 CI (`.github/workflows/ci.yml`; wypchnięcie na `main`, PR, ręcznie; wywoływany też przez `release.yml`):
 - `gate`: Ubuntu 22.04 – sprawdzenie modułów CG System, fmt, clippy, `cargo test`,
-- `build`: macierz trzech systemów (Linux `ubuntu-22.04`, Windows `windows-latest`, macOS `macos-latest`) – kompilacja release, paczki bundlera Tauri oraz test dymny `tests/e2e/smoke.js` na wszystkich trzech platformach,
+- `build`: macierz trzech systemów (Linux `ubuntu-22.04`, Windows `windows-latest`, macOS `macos-latest` – Apple Silicon – i `macos-15-intel` – Intel) – kompilacja release, paczki bundlera Tauri oraz test dymny `tests/e2e/smoke.js` na wszystkich trzech platformach,
 - `e2e`: test w działaniu pod Xvfb na Linuksie z serwerem `vizrs` zbudowanym z CG System w wersji z `web/CG_SYSTEM` oraz edytor scen w Chromium (`tests/e2e/editor.js`, Playwright).
 
 **Wydanie** (`.github/workflows/release.yml`): podnieś `version` w `Cargo.toml` i `tauri.conf.json` oraz sekcję w `CHANGELOG.md`, potem

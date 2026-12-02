@@ -2,7 +2,7 @@ name: Release
 # Wydanie po wypchnięciu znacznika v* (np. v0.2.0) albo ręcznie (Actions → Release → Run workflow):
 #   ręcznie bez `publish` – szkic; z `publish` – wydanie i znacznik na commicie z wybranej gałęzi.
 #   paczki bundlera Tauri: Linux (.deb, .rpm, .AppImage – Ubuntu 22.04+, WebKitGTK 4.1), Windows (.msi, instalator
-#   NSIS .exe; WebView2), macOS (.dmg, 11.0+; bez podpisu Apple) – jedno wydanie, nazwy z wersją i systemem.
+#   NSIS .exe; WebView2), macOS (.dmg Apple Silicon i Intel, 11.0+; bez podpisu Apple) – jedno wydanie, nazwy z wersją i systemem.
 #   AppImage z informacją o aktualizacji i .zsync (tools/appimage-update-info.sh – Gear Lever, AppImageUpdate, AppManager).
 #   sumy SHA256SUMS.txt. Wersja z łącznikiem (v26.12.1-rc1) = wydanie wstępne.
 # Bramka: CI (ci.yml przez workflow_call) – fmt, clippy, testy, zgodność z CG System, paczki bundlera z testem dymnym
@@ -73,7 +73,7 @@ jobs:
           V: ${{ needs.wersja.outputs.v }}
         run: |
           mkdir -p dist
-          for n in linux-x86_64 windows-x86_64 macos-arm64; do
+          for n in linux-x86_64 windows-x86_64 macos-arm64 macos-x86_64; do
             d=raw/vizrs-cg-artist-$n; [ -d "$d" ] || { echo "::error::brak paczek $n z CI"; exit 1; }
             find "$d" -type f -not -path '*/tools/*' \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.dmg' \) -exec cp {} dist/ \;
             for f in "$d"/nsis/*.exe; do [ -f "$f" ] && cp "$f" "dist/VizRS-CG-Artist-$V-$n-setup.exe"; done
@@ -81,7 +81,7 @@ jobs:
           # nazwy bez spacji („VizRS CG Artist_…” → „VizRS.CG.Artist_…”) – tak GitHub zapisuje pliki wydania; suma w
           # SHA256SUMS.txt musi mieć tę samą nazwę (VizRS AppManager i ręczne sha256sum -c sprawdzają po nazwie)
           for f in dist/*\ *; do [ -e "$f" ] && mv "$f" "$(printf %s "$f" | tr ' ' .)"; done
-          ls dist/*.AppImage dist/*.deb dist/*.msi dist/*-setup.exe dist/*.dmg >/dev/null || { echo "::error::niepełny zestaw paczek"; exit 1; }
+          ls dist/*.AppImage dist/*.deb dist/*.msi dist/*-setup.exe dist/*_aarch64.dmg dist/*_x64.dmg >/dev/null || { echo "::error::niepełny zestaw paczek"; exit 1; }
           chmod +x dist/*.AppImage
           # informacja o aktualizacji (.upd_info) i .zsync – aktualizacja przez Gear Lever / AppImageUpdate
           # i VizRS AppManagera; przed sumami (suma obejmuje wpisaną informację)
@@ -112,4 +112,4 @@ jobs:
           body: |
             **Debian / Ubuntu 22.04+:** `sudo apt install ./*_amd64.deb`; Fedora: `.rpm`; inne dystrybucje: `.AppImage` (aktualizacje przez Gear Lever, AppImageUpdate albo VizRS AppManager – plik `.zsync` obok).
             **Windows 10/11:** `.msi` albo instalator `-setup.exe` (WebView2 pobiera się sam, jeśli go brak).
-            **macOS 11+ (Apple Silicon):** `.dmg`; program bez podpisu Apple – pierwsze uruchomienie: prawy klik → Otwórz. Trio i wyjście dla OBS: [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System).
+            **macOS 11+:** `_aarch64.dmg` (Apple Silicon) albo `_x64.dmg` (Intel); program bez podpisu Apple – pierwsze uruchomienie: prawy klik → Otwórz. Trio i wyjście dla OBS: [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System).
