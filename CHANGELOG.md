@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+## 26.12.2 – 2026-12-02
+
 - **Kopiowanie elementów i grup między scenami – pełniejsze.** Schowek elementów (Ctrl+C / X / V) zabiera opis użytych pól (`fieldMeta`: etykieta, typ, opcje wariantu), więc wklejone do innej sceny pola i warianty „pokaż, gdy” działają bez ponownego opisywania; opis pola, który scena docelowa już ma, zostaje jej. Menu kontekstowe (kopiuj, wytnij, wklej, grupuj…) także pod prawym klikiem na wierszu drzewa. DOKUMENTACJA §4.
 
 ## 26.12.1 – 2026-12-02
