@@ -1,7 +1,7 @@
 // Test w działaniu okna VizRS CG Artist (Tauri 2):
 //   node tests/e2e/okno.js [ścieżka-do-vizrs] [ścieżka-do-vizrs-cg-artist]
 // Sprawdza: pracę lokalną bez serwera (strona z binarki, zapis sceny do show.json, zasoby, brak stron Trio),
-// most okna (pytanie przy zamykaniu, plik od okna), jedną instancję, wzajemną blokadę katalogu z `vizrs`,
+// most okna (pytanie przy zamykaniu, plik od okna), osobne instancje okien i wspólny schowek, wzajemną blokadę katalogu z `vizrs`,
 // dołączanie do `vizrs` na tym samym katalogu, okno „Połącz z serwerem” (token, zapis, praca lokalna) i to,
 // że strona nie przełącza okna na inny adres. `vizrs` jest potrzebny tylko w krokach z serwerem.
 // Otwiera na kilka sekund widoczne okna (w CI: xvfb-run). Katalogi użytkownika (konfiguracja, stan, wpis .desktop,
@@ -27,6 +27,7 @@ const data = path.join(tmp, 'data');
 // Własne katalogi XDG. Gniazdo Waylanda leży w XDG_RUNTIME_DIR, więc jego nazwę zamieniamy na ścieżkę bezwzględną.
 const ENV = { ...process.env, VIZRS_CONFIG: path.join(tmp, 'cfg'), XDG_STATE_HOME: path.join(tmp, 'state'), XDG_DATA_HOME: path.join(tmp, 'share'), XDG_RUNTIME_DIR: path.join(tmp, 'run') };
 for (const k of ['VIZRS_ARTIST_DATA', 'VIZRS_DATA', 'VIZRS_TOKEN', 'VIZRS_CONNECT']) delete ENV[k];
+ENV.VIZRS_STORE_IDLE = '3'; // magazyn lokalny (osobny proces) kończy pracę 3 s po ostatnim oknie
 fs.mkdirSync(ENV.XDG_RUNTIME_DIR, { mode: 0o700 });
 if (process.env.WAYLAND_DISPLAY && !path.isAbsolute(process.env.WAYLAND_DISPLAY) && process.env.XDG_RUNTIME_DIR) {
   ENV.WAYLAND_DISPLAY = path.join(process.env.XDG_RUNTIME_DIR, process.env.WAYLAND_DISPLAY);
@@ -84,9 +85,11 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     ok(loc.saved === 1 && showOf(data)?.scenes?.length === 1, 'zapis sceny trafia do show.json w katalogu danych', { saved: loc.saved, show: showOf(data) });
     ok(loc.assets?.includes('kropka.png') && fs.existsSync(path.join(data, 'assets', 'kropka.png')) && loc.dirty, 'plik od okna trafia do assets/ i dodaje element', loc);
     ok(loc.modal === true, 'pytanie o niezapisane zmiany przy zamykaniu (systemowe okno dialogowe)', loc);
-    ok(!fs.existsSync(path.join(data, '.vizrs.lock')), 'blokada katalogu zwolniona po zamknięciu okna');
     const port = loc.href ? Number(new URL(loc.href).port) : 0;
-    ok(port > 0 && !(await health(port)), 'magazyn lokalny kończy się razem z oknem');
+    ok(port > 0 && !(await health(port)), 'serwer strony okna kończy się razem z oknem');
+    // magazyn (osobny proces) zwalnia katalog po VIZRS_STORE_IDLE bez okien
+    for (let i = 0; i < 80 && fs.existsSync(path.join(data, '.vizrs.lock')); i++) await sleep(100);
+    ok(!fs.existsSync(path.join(data, '.vizrs.lock')), 'blokada katalogu zwolniona, gdy nie zostało żadne okno');
 
     // 1b. sceny odniesienia i położenie względem innej sceny: belka (w niewidocznym kontenerze 1920×1080) dosunięta 8 px
     //     nad ticker, zapis do show.json; klik w puste miejsce kontenera nie chwyta grupy; ostrzeżenie o nachodzeniu
@@ -538,12 +541,40 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     ok(ins && near(+ins[1], 0, 0.1) && near(+ins[2], 33.333, 0.1) && near(+ins[3], 0, 0.1) && near(+ins[4], 16.667, 0.1), 'maska warstwy przycina element do prostokąta węzła maski (kanwa jak antena)', msk);
     ok(msk.sel === 'pas' && msk.field === 'okno', 'pole „maska (węzeł)” w panelu Właściwości', msk);
 
-    // 2. jedna instancja: drugie uruchomienie przekazuje prośbę i kończy pracę; vizrs nie wystartuje na tym katalogu
+    // 2. osobne instancje: drugie uruchomienie przekazuje prośbę pierwszej i kończy pracę, pierwsza otwiera nowe okno jako
+    //    osobny proces (--instance); dwa okna lokalne na jednym katalogu – wspólny magazyn (osobny proces), blokady scen;
+    //    schowek elementów wspólny dla instancji (różne porty strony); vizrs nie wystartuje na tym katalogu;
+    //    po zamknięciu ostatniego okna magazyn zwalnia katalog
     const first = spawn(APP, ['--data', data], { env: ENV, stdio: 'ignore' });
     for (let i = 0; i < 50 && !fs.existsSync(path.join(data, '.vizrs.lock')); i++) await sleep(100);
     await sleep(1500);
     const second = spawnSync(APP, ['--data', data], { env: ENV, timeout: 5000 });
     ok(second.status === 0 && first.exitCode === null, 'drugie uruchomienie kończy się od razu, pierwsze działa', { second: second.status, first: first.exitCode });
+    let spawned = '';
+    for (let i = 0; i < 50 && !spawned; i++) { await sleep(100); spawned = spawnSync('pgrep', ['-f', `instance --data ${data}`], { encoding: 'utf8' }).stdout.trim(); }
+    ok(!!spawned, 'pierwsza instancja otwiera nowe okno jako osobny proces (--instance)', spawned);
+    if (spawned) spawnSync('kill', spawned.split(/\s+/));
+    const TWO = write('two.js', `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 50 && document.querySelector('#conn')?.textContent !== 'połączono'; i++) await sleep(100);
+  const mode = (await (await fetch('/api/state')).json()).mode;
+  const a = await fetch('/api/lock/scenes/e2e?who=okno-A', { method: 'POST' }), b = await fetch('/api/lock/scenes/e2e?who=okno-B', { method: 'POST' });
+  (window.__vizrsPost || window.ipc.postMessage)('probe:' + JSON.stringify({ conn: document.querySelector('#conn')?.textContent, mode, a: a.status, b: b.status, scenes: document.querySelectorAll('#sceneSel option').length }));
+})();`);
+    const two = run(['--instance', '--data', data], TWO, 'two');
+    ok(two.conn === 'połączono' && two.mode === 'local' && two.scenes > 0, 'drugie okno lokalne na tym samym katalogu (wspólny magazyn)', two);
+    ok(two.a === 200 && two.b === 409, 'blokada sceny: drugi edytujący dostaje konflikt', two);
+    const CLIPW = write('clipw.js', `(async () => {
+  const r = await fetch('/native/clip', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: 'x', nodes: [{ id: 'schowek-e2e' }] }) });
+  (window.__vizrsPost || window.ipc.postMessage)('probe:' + JSON.stringify({ status: r.status, origin: location.origin }));
+})();`);
+    const CLIPR = write('clipr.js', `(async () => {
+  const v = await (await fetch('/native/clip')).json();
+  (window.__vizrsPost || window.ipc.postMessage)('probe:' + JSON.stringify({ id: v?.nodes?.[0]?.id, origin: location.origin }));
+})();`);
+    const cw = run(['--instance', '--data', path.join(tmp, 'clip1')], CLIPW, 'clipw');
+    const cr = run(['--instance', '--data', path.join(tmp, 'clip2')], CLIPR, 'clipr');
+    ok(cw.status === 200 && cr.id === 'schowek-e2e', 'schowek elementów wspólny dla instancji (osobne procesy)', { cw, cr });
     let lock = {};
     try { lock = JSON.parse(fs.readFileSync(path.join(data, '.vizrs.lock'), 'utf8')); } catch { /* brak */ }
     ok(lock.app === 'vizrs-cg-artist' && /^127\.0\.0\.1:\d+$/.test(lock.addr || ''), 'blokada katalogu w formacie serwera', lock);
@@ -552,7 +583,8 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
       ok(v.status !== 0 && v.status !== null, 'vizrs nie startuje na katalogu otwartym w Artist', { status: v.status, err: (v.stderr || '').slice(-300) });
     }
     first.kill();
-    await sleep(500);
+    for (let i = 0; i < 80 && fs.existsSync(path.join(data, '.vizrs.lock')); i++) await sleep(100);
+    ok(!fs.existsSync(path.join(data, '.vizrs.lock')), 'po zamknięciu ostatniego okna magazyn zwalnia katalog danych');
 
     if (haveVizrs) {
       // 3. vizrs pracuje na katalogu danych → okno dołącza do niego (jeden zapisujący)

@@ -344,6 +344,7 @@ VizRSI18n.add('en', {
   "Nie ma takich scen albo to strony (page:…), które zna tylko serwer": "No such scenes exist or these are pages (page:…) known only to server",
   "Nie można przenieść węzła do własnego potomka": "Cannot move node into its own descendant",
   "nie udało się odczytać {n}": "failed to read {n}",
+  "Nie udało się otworzyć nowego okna: {e}": "Could not open a new window: {e}",
   "Nie udało się otworzyć okna połączenia: {e}": "Could not open connection window: {e}",
   "Nie udało się otworzyć okna: {e}": "Could not open window: {e}",
   "Nie udało się pobrać pliku ze strony.": "Could not download the file from the page.",

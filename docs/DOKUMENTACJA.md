@@ -10,7 +10,7 @@ na antenę wydaje je Trio z VizRS CG System, które **nie jest dostarczane z Art
 
 Natywny program wieloplatformowy na **Tauri 2** (Linux, Windows, macOS; silniki WebView: Linux – WebKitGTK 4.1 przez wry, Windows – WebView2, macOS – WKWebView; od wersji 0.3.0). Strona **Artist** (kanwa, panele) jest wkompilowana w binarkę i domyślnie
 pracuje **bez serwera** – na magazynie lokalnym w katalogu danych. Okno dodaje menu, „Zapisz jako”, pytanie przy zamknięciu,
-kopię roboczą, jedną instancję, skojarzenia plików, przeciąganie plików i połączenie z serwerem `vizrs` (lokalnym albo VPS).
+kopię roboczą, osobne okna (każde – własna instancja: lokalnie albo inny serwer), skojarzenia plików, przeciąganie plików i połączenie z serwerem `vizrs` (lokalnym albo VPS).
 
 Most strona–okno opiera się na komendzie Tauri `ipc` wywoływanej przez `window.__vizrsPost` i zachowuje strukturę komunikatów znaną z `vizrs-shell`.
 
@@ -35,12 +35,16 @@ Zasady zgodności:
 ## 2. Architektura
 
 ```
-vizrs-cg-artist (jeden proces Tauri 2)
- ├─ okna Artist (artist-*) ── WebView ──► serwer strony 127.0.0.1:<stały port> (strona z binarki)
- │                                          ├─ praca lokalna: magazyn lokalny (show.json, assets/)
- │                                          └─ praca na serwerze: pośrednik do vizrs (/api, /assets, /events)
+vizrs-cg-artist (proces Tauri 2 = jedno okno Artist = jedna instancja z własnym trybem pracy)
+ ├─ okno Artist (artist-*) ── WebView ──► serwer strony 127.0.0.1:<port> (strona z binarki, pośrednik /api, /assets, /events)
+ │                                          ├─ praca lokalna: ──► magazyn lokalny katalogu danych (osobny proces, niżej)
+ │                                          ├─ praca na serwerze: ──► vizrs (token w oknie)
+ │                                          └─ /native/clip – schowek elementów wspólny dla wszystkich instancji
  ├─ okno „Połącz z serwerem” (connect) ── strona ui/connect.html (frontendDist)
- └─ jedna instancja (tauri-plugin-single-instance: Linux, Windows, macOS)
+ └─ pierwsza instancja odbiera kolejne uruchomienia (tauri-plugin-single-instance) i otwiera je jako osobne (--instance)
+
+vizrs-cg-artist --store-daemon --data KAT (proces bez okna, jeden na katalog danych – §7, §12)
+ └─ magazyn lokalny 127.0.0.1:<losowy port>: show.json, assets/, blokady scen, .vizrs.lock; koniec po ostatnim oknie
 ```
 
 - **Strona Artist z binarki:** strona jest zawsze serwowana z binarki przez serwer strony w procesie okna (`127.0.0.1`, stały port użytkownika – niżej, sekret → ciasteczko). Praca lokalna: API z magazynu lokalnego. Praca na serwerze (`--connect`, okno połączenia, dołączenie do `vizrs` pracującego na katalogu danych): ten sam serwer strony działa jako **pośrednik** (`src/local.rs`: `start_remote`, `proxy`) – `/api`, `/assets`, `/events` idą do serwera `vizrs` z tokenem trzymanym w oknie; **token nie trafia do strony**, a adres strony w oknie się nie zmienia (wcześniej okno wczytywało `/artist` bezpośrednio z serwera).
@@ -66,6 +70,8 @@ vizrs-cg-artist [connect] [opcje] [PLIK]
 | `--token T` | `VIZRS_TOKEN` | token serwera (`--connect` albo dołączenie do serwera `vizrs` na katalogu danych) |
 | `--connect URL` | `VIZRS_CONNECT` | serwer zdalny (np. https://cg.example.pl) |
 | `--local` | – | praca lokalna mimo zapisanego łączenia przy uruchomieniu |
+| `--instance` | – | osobna instancja: nie przekazuje uruchomienia do działającego okna (tak otwiera się Plik → Nowe okno; §7) |
+| `--store-daemon` | `VIZRS_STORE_IDLE` | proces magazynu lokalnego bez okna – uruchamia go okno (§7); kończy pracę po `VIZRS_STORE_IDLE` s (1–600, domyślnie 20) bez sygnału żadnego okna |
 | `--probe JS --probe-out JSON` | – | test: po wczytaniu strony wykonaj skrypt, zapisz wynik `probe:…`, zakończ (pytania strony dostają od razu ostatni przycisk – „Anuluj”) |
 | – | `VIZRS_DEVTOOLS=1` | narzędzia deweloperskie WebView (Widok → Narzędzia deweloperskie, CmdOrCtrl+Shift+I); bez tej zmiennej tylko w kompilacji testowej |
 | – | `VIZRS_GPU` | akceleracja WebKitGTK na Linuksie: `auto` (domyślnie), `on`, `off`, `x11`, `wayland`, `system` – niżej |
@@ -124,7 +130,7 @@ Menu trzyma się konwencji systemu:
 - **Uchwyty** (jeden zaznaczony, niezablokowany element): 8 uchwytów rozmiaru w rogach i na bokach – przeciwległy róg / bok stoi w miejscu, także gdy element albo grupa nadrzędna jest obrócona; **Shift** – proporcje (na boku druga oś zmienia się od środka), **Alt** – od środka. Kółko nad górnym bokiem – **obrót** wokół środka ramki (jak w rendererze), Shift – co 15°. Uchwyty tylko dla właściwości, które typ ma (bez szerokości / wysokości / obrotu – bez odpowiednich uchwytów). **Przyciąganie** przeciąganej krawędzi do tych samych celów co przy przesuwaniu (kadr, prowadnice, inne elementy, sceny odniesienia; Ctrl – bez) – gdy element i jego grupy nie są obrócone. Jedno przeciągnięcie = jeden krok cofania; elementy z kluczami dostają klucz w bieżącym czasie.
 - **Edycja tekstu na kanwie** – dwuklik w zaznaczony element tekstowy (albo Enter, gdy zaznaczony jest jeden tekst): pole w miejscu napisu – ta sama czcionka, rozmiar, grubość, kursywa, wersaliki, interlinia, wyrównanie (także w pionie), kolor i obrót (własny i grup); napis na kanwie jest na ten czas ukryty, ramka zaznaczenia i pasek wyrównania też. Edytuje się tekst surowy – `[[wyróżnienie]]` i nowe wiersze zostają (Enter = nowy wiersz). **Ctrl+Enter** albo klik obok – zatwierdza (jeden krok cofania), **Esc** – anuluje, Ctrl+S – zatwierdza i zapisuje. Gdy tekst jest polem kontrolnym, zmienia się wartość domyślna (w Trio operator wpisuje wartość strony). Dwuklik w niezaznaczony element – jak dotąd grupa nadrzędna.
 - **Menu kontekstowe kanwy** (prawy klik): na elemencie (zaznacza go, jeśli nie był) – duplikuj, kopiuj, wytnij, wklej, usuń, grupuj / rozgrupuj, **kolejność** (na wierzch, wyżej, niżej, na spód), wyrównaj (jak pasek, względem wybranego tam odniesienia), zablokuj / odblokuj, ukryj / pokaż, zaznacz grupę nadrzędną, pokaż w drzewie oraz **zaznacz pod kursorem** – lista elementów rysujących w tym miejscu (od wierzchu), także zasłoniętych. Na pustym miejscu – wklej, zaznacz wszystko, prowadnice, sceny odniesienia, dopasuj widok, ustawienia sceny. Esc albo klik obok zamyka. To samo menu daje prawy klik na **wierszu drzewa** (wiersz sceny – jak puste miejsce).
-- **Schowek elementów** – w pamięci okna (`localStorage` `vizrs.clipNodes`), więc działa między scenami i oknami Artist; wklejenie trafia do korzenia sceny w to samo miejsce na ekranie (położenie grupy nadrzędnej doliczone, bez jej obrotu i skali), w tej samej scenie – przesunięte o 20 px i z nazwą `…_kopia`. Kopiują się elementy i grupy z całą zawartością, kluczami, ruchem i powiązaniami z polami; razem z nimi **opis użytych pól** (etykieta, typ, opcje i wartość domyślna wariantu – `fieldMeta`), więc w innej scenie pola i warianty „pokaż, gdy” działają od razu. Pole, które scena docelowa już opisuje, zachowuje jej opis (komunikat podaje, ile takich). Ctrl+C / Ctrl+V na osi czasu dalej kopiują klucze.
+- **Schowek elementów** – plik wspólny dla wszystkich okien (instancji) Artist (`/native/clip`, §7; w przeglądarce – `localStorage` `vizrs.clipNodes`), więc działa między scenami, oknami, pracą lokalną i serwerami; wklejenie trafia do korzenia sceny w to samo miejsce na ekranie (położenie grupy nadrzędnej doliczone, bez jej obrotu i skali), w tej samej scenie – przesunięte o 20 px i z nazwą `…_kopia`. Kopiują się elementy i grupy z całą zawartością, kluczami, ruchem i powiązaniami z polami; razem z nimi **opis użytych pól** (etykieta, typ, opcje i wartość domyślna wariantu – `fieldMeta`), więc w innej scenie pola i warianty „pokaż, gdy” działają od razu. Pole, które scena docelowa już opisuje, zachowuje jej opis (komunikat podaje, ile takich). Ctrl+C / Ctrl+V na osi czasu dalej kopiują klucze.
 - **Wyrównaj i rozmieść** – pasek w lewym górnym rogu kanwy, gdy coś jest zaznaczone: lista **względem** (zaznaczenia, elementu kluczowego – główny zaznaczony, z pełną ramką; kadru; obszaru grafiki EBU R 95 90%; przy jednym elemencie – tylko kadr i obszar grafiki), wyrównanie lewych / środków / prawych i górnych / środków / dolnych krawędzi, **rozmieść** w poziomie ⋯ / w pionie ⋮ – równe odstępy (3 i więcej), **rząd** / **kolumna** – kolejno z odstępem w px (od lewego / górnego), **szer.= / wys.=** – jak element kluczowy (bez obróconych i grup). Obrysy jak przy chwytaniu (pojemniki bez wypełnienia się nie liczą); elementy przesuwają się w układzie swoich grup razem z kluczami x / y. Jedna operacja = jeden krok cofania.
 - **Kilka zaznaczonych – wspólna ramka** (obrys wszystkich, etykieta „3 elementy 600×200”) z 8 uchwytami, bez obrotu: skalowanie względem przeciwległego rogu / boku (Alt – środka), Shift – proporcje, przyciąganie krawędzi jak wyżej. Środek każdego elementu skaluje się względem punktu stałego, ramka (szerokość / wysokość) – o współczynnik osi (element obrócony o 90° – osie zamienione, o inny kąt – średnia); tekst zmienia ramkę, nie wielkość czcionki; grupy i typy bez wymiaru tylko się przesuwają. Jeden krok cofania.
 - **Przeciąganie na kanwie** uwzględnia obrót i skalę grup nadrzędnych (element idzie za kursorem). **Przyciąganie** (🧲, domyślnie włączone; Ctrl w trakcie = bez): krawędzie i środek kadru, widoczne prowadnice, siatka, krawędzie i środki innych elementów oraz elementów scen odniesienia; linia przyciągania jest różowa, do sceny odniesienia – turkusowa z nazwą celu („Ticker › pas”). Przeciągnięcie pustego miejsca (cała scena, `scene.x` / `scene.y`) też się przyciąga – obrysem wszystkich elementów sceny. Obrysy (przyciąganie, pomiar, dosuwanie) liczone są z tego, co elementy rysują – niewidoczne pojemniki (np. grupa 1920×1080) się nie liczą.
@@ -194,9 +200,14 @@ Plan: `../VizRS CG System/docs/plany/PLAN-jeden-ruch.md` (J1–J4). Format sceny
 - **Kopia robocza:** strona zapisuje niezapisaną scenę komunikatem `draft`; okno trzyma ją w `drafts/<skrót>.json` w katalogu stanu
   (skrót z adresu serwera – w pracy lokalnej z katalogu danych – i identyfikatora sceny, do 16 MB). Po otwarciu tej sceny okno oddaje kopię stronie (`__vizrsCmd('draft', …)`).
 
-## 7. Jedna instancja
+## 7. Osobne instancje okien
 
-Wtyczka `tauri-plugin-single-instance` pilnuje pojedynczej instancji programu na wszystkich platformach (Linux, Windows, macOS). Kolejne uruchomienie programu (np. po otwarciu pliku lub z opcją `connect`) przekazuje argumenty wiersza poleceń do działającego procesu, który wysuwa odpowiednie okno na wierzch i importuje przekazany plik.
+Każde okno Artist to **osobna instancja** (osobny proces) z własnym trybem pracy – np. okno 1 pracuje lokalnie, okno 2 na serwerze VPS, okno 3 na innym serwerze. Plik → Połącz z serwerem… przełącza tylko swoje okno.
+
+- **Plik → Nowe okno** (CmdOrCtrl+Shift+N) uruchamia nową instancję (`--instance`, ten sam katalog danych; token z wiersza poleceń przez `VIZRS_TOKEN`, nie w argumentach). Kolejność wyboru trybu – jak przy starcie (§2): `--connect`, zapisane „łącz przy uruchomieniu”, praca lokalna.
+- **Kilka okien lokalnych naraz, niezależnych od siebie:** magazyn lokalny katalogu danych działa w **osobnym procesie bez okna** (`--store-daemon`, `src/shared.rs`) – jedyny zapisujący na `show.json` (`.vizrs.lock`), a każde okno lokalne łączy się z nim własnym pośrednikiem, jak z serwerem. Zamknięcie (albo awaria) jednego okna nie rusza pozostałych. Okno daje znać magazynowi co kilka sekund (`POST /native/alive`); bez sygnału przez 20 s (`VIZRS_STORE_IDLE`) magazyn zwalnia katalog i kończy pracę. Adres i sekret magazynu – `stores/<skrót katalogu>.json` w katalogu stanu (tylko dla właściciela); okno, które go nie znajdzie (albo magazyn nie odpowiada), uruchamia nowy. Zmiany z jednego okna widać w pozostałych (zdarzenia `/events`), a **blokady scen** działają jak w serwerze: scena otwarta w innym oknie – komunikat „Scena jest edytowana przez Operator NNN – zapis może zostać odrzucony” (nazwa operatora strony, osobna dla każdego okna); jednoczesne zapisy tej samej sceny rozstrzyga rewizja (konflikt 409). Katalog trzymany przez inny program (`vizrs` – okno dołącza do niego; starszy Artist) albo inny błąd pracy lokalnej – nowa instancja otwiera „Połącz z serwerem” z powodem pod nagłówkiem (dawniej – komunikat i koniec programu).
+- **Kolejne uruchomienie programu** (ikona, menu systemu, `vizrs-cg-artist connect`): pierwsza instancja odbiera je przez `tauri-plugin-single-instance` (Linux, Windows, macOS) i otwiera jako nową instancję z tymi argumentami; **plik** (`.cgpack`, skojarzenie, Finder) importuje u siebie, w aktywnym oknie. Pierwsza instancja bez połączenia (samo okno „Połącz z serwerem”) wysuwa to okno.
+- **Schowek elementów** jest wspólny dla instancji – plik `artist-clip.json` w katalogu stanu (`/native/clip`, §12): kopiowanie z okna lokalnego i wklejanie w oknie serwera (i odwrotnie) działa. Ustawienia strony w `localStorage` (układ paneli) zależą od portu strony – pierwsze okno lokalne i pierwsze serwerowe mają stałe porty, kolejne – losowe.
 
 ## 8. Połączenie z serwerem
 
@@ -301,14 +312,14 @@ node tests/e2e/okno.js [ścieżka-do-vizrs] [ścieżka-do-vizrs-cg-artist]
 
 Domyślnie `../VizRS CG System/source/target/release/vizrs` (albo `VIZRS_BIN`) i `target/release/vizrs-cg-artist`.
 Sprawdza pracę lokalną bez serwera (strona z binarki, zapis do `show.json`, zasoby, brak stron Trio), most okna (pytanie
-przy zamykaniu, plik od okna), jedną instancję, wzajemną blokadę katalogu z `vizrs`, dołączanie do `vizrs` na katalogu danych
+przy zamykaniu, plik od okna), osobne instancje okien (nowe okno jako osobny proces, dwa okna lokalne na wspólnym magazynie z blokadą sceny, zwolnienie katalogu po ostatnim oknie, wspólny schowek), wzajemną blokadę katalogu z `vizrs`, dołączanie do `vizrs` na katalogu danych
 przez pośrednika, okno połączenia (token, zapis, prawa pliku, „Praca lokalna”) i to, że strona serwera nie przełącza okna na inny adres.
 Bez programu `vizrs` kroki z serwerem są pomijane. Katalogi konfiguracji i stanu są tymczasowe (`KEEP_TMP=1` – zostaw je do wglądu).
 
 ## 12. Magazyn lokalny
 
-Praca bez serwera: okno uruchamia w swoim procesie serwer HTTP na `127.0.0.1:<stały port>` (wyliczony z katalogu domowego, 20000–31999, osobny dla pośrednika; zajęty – losowy; stały, bo WebKit trzyma `localStorage` – układ paneli, ustawienia podglądu – osobno dla każdego portu) (`src/http.rs`, `src/local.rs`),
-który podaje stronę z binarki (`web/`) i API na katalogu danych (`src/store.rs`). W trybie pracy na serwerze ten sam serwer działa jako pośrednik (`src/local.rs`: `proxy`), przekazując `/api`, `/assets` i strumień `/events` do serwera zdalnego.
+Praca bez serwera: magazyn katalogu danych działa w osobnym procesie bez okna (`--store-daemon`, `src/shared.rs`, §7) – serwer HTTP na `127.0.0.1:<losowy port>` z API na katalogu danych (`src/store.rs`, `src/local.rs`). Okno uruchamia w swoim procesie serwer strony na `127.0.0.1:<stały port>` (wyliczony z katalogu domowego, 20000–31999, osobny dla pośrednika do serwera; zajęty – losowy, np. drugie okno; stały, bo WebKit trzyma `localStorage` – układ paneli, ustawienia podglądu – osobno dla każdego portu) (`src/http.rs`, `src/local.rs`),
+który podaje stronę z binarki (`web/`) i jako pośrednik (`src/local.rs`: `proxy`) przekazuje `/api`, `/assets` i strumień `/events` do magazynu (z jego sekretem, `Authorization: Bearer`) albo do serwera zdalnego (z tokenem okna).
 
 | Adres | Działanie |
 |---|---|
@@ -319,13 +330,16 @@ który podaje stronę z binarki (`web/`) i API na katalogu danych (`src/store.rs
 | `GET /api/state` | `{"mode":"local", "rev", "layers":[]}` – strona chowa „Utwórz stronę w Trio” i nie importuje stron z paczek |
 | `GET/PUT /api/animpresets` | presety animacji (`animpresets.json`, do 500) |
 | `GET/POST/DELETE /api/assets`, `GET /assets/<nazwa>` | zasoby w `assets/`: nazwy jak w serwerze, rozszerzenia obrazów, wideo i fontów, łącznie do 2 GB |
-| `/api/lock/…`, `/api/unlock/…` | zawsze przyznane (jeden program na katalog) |
+| `POST /api/lock/<rodzaj>/<id>?who=`, `POST /api/unlock/…`, `GET /api/locks` | miękkie blokady jak w serwerze (kilka okien na jednym magazynie): wygasają po 45 s bez odświeżenia, cudza → 409 „konflikt: edytuje …”; `force=1` zwalnia cudzą; do 10 000 |
+| `POST /native/alive` | sygnał okna dla magazynu w osobnym procesie (tylko z sekretem magazynu) |
 | `GET /events` | zdarzenia zmian (`text/event-stream`) dla wszystkich okien Artist |
 | `GET /health` | `instance` blokady – bez sekretu (sprawdza go `vizrs`) |
+| `GET/PUT /native/clip` | schowek elementów wspólny dla okien (instancji; także w pośredniku): plik `artist-clip.json` w katalogu stanu, obiekt JSON z listą `nodes`, do 16 MB (więcej → 413, inny kształt → 400); `GET` pustego albo uszkodzonego – `null` |
 | `GET /api/deploy/servers`, `POST /api/deploy/check`, `POST /api/deploy` | wysyłka scen na serwer (§13) |
 
 - **Dostęp tylko z okna:** jednorazowy sekret (24 bajty generowane przez `getrandom`) w adresie strony (`?token=`) zamienia się
-  w ciasteczko `HttpOnly; SameSite=Strict`; bez niego 401. Nagłówek `Host` musi być adresem magazynu (403 – ochrona przed
+  w ciasteczko `HttpOnly; SameSite=Strict`; bez niego 401. Pośrednik okna do magazynu w osobnym procesie podaje sekret magazynu
+  w `Authorization: Bearer` (bez sprawdzania `Origin` – przeglądarka nie wyśle tego nagłówka sama). Nagłówek `Host` musi być adresem magazynu (403 – ochrona przed
   DNS rebinding), zmiany z innego `Origin` → 403. Treść do 64 MB, nagłówki do 64 KB, do 64 połączeń.
 - **Blokada katalogu:** `.vizrs.lock` w formacie serwera (`pid`, `addr`, `instance`, `app: "vizrs-cg-artist"`). Serwer `vizrs`
   nie wystartuje na katalogu otwartym w Artist; po awarii martwą blokadę rozpoznaje po `/health`.

@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+- **Każde okno to osobna instancja z własnym trybem pracy** – np. okno 1 pracuje lokalnie, okno 2 na serwerze. Plik → Nowe okno i kolejne uruchomienie programu otwierają nową instancję (osobny proces, `--instance`); Połącz z serwerem przełącza tylko swoje okno. **Kilka niezależnych okien lokalnych na tym samym katalogu danych:** magazyn działa w osobnym procesie bez okna (`--store-daemon`, jeden zapisujący na `show.json`), każde okno łączy się z nim jak z serwerem; zamknięcie jednego okna nie rusza pozostałych, magazyn kończy pracę po ostatnim oknie. Blokady scen jak w serwerze (scena otwarta w innym oknie – komunikat). Katalog trzymany przez inny program albo inny błąd pracy lokalnej – okno „Połącz z serwerem” z powodem (dawniej błąd przy starcie kończył program). Plik do importu (skojarzenie `.cgpack`) dalej trafia do działającego okna. **Schowek elementów wspólny dla instancji** (`/native/clip`, plik w katalogu stanu) – kopiowanie z okna lokalnego do okna serwera. DOKUMENTACJA §2, §3, §7, §12.
+
 ## 26.12.2 – 2026-12-02
 
 - **Kopiowanie elementów i grup między scenami – pełniejsze.** Schowek elementów (Ctrl+C / X / V) zabiera opis użytych pól (`fieldMeta`: etykieta, typ, opcje wariantu), więc wklejone do innej sceny pola i warianty „pokaż, gdy” działają bez ponownego opisywania; opis pola, który scena docelowa już ma, zostaje jej. Menu kontekstowe (kopiuj, wytnij, wklej, grupuj…) także pod prawym klikiem na wierszu drzewa. DOKUMENTACJA §4.

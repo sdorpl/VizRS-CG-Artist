@@ -25,6 +25,7 @@ button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
 button:disabled { opacity:.5; cursor:default; }
 .actions { display:flex; gap:8px; margin-top:18px; }
 .actions .sp { flex:1; }
+#why { color:var(--err); margin-top:8px; white-space:pre-wrap; }
 #err { color:var(--err); min-height:1.3em; margin-top:12px; white-space:pre-wrap; }
 #list { margin-top:6px; border:1px solid var(--line); border-radius:4px; max-height:150px; overflow:auto; }
 #list:empty::after { content:'brak zapisanych serwerów'; display:block; padding:8px 10px; color:var(--dim); }
@@ -41,6 +42,7 @@ html.os-windows #go { order:1; } html.os-windows #cancel { order:2; }
 </style></head><body>
 <h1>Połącz z serwerem VizRS</h1>
 <div class="now" id="now"></div>
+<div id="why" hidden></div>
 <label for="url">Adres serwera</label>
 <input type="text" id="url" placeholder="https://cg.example.pl" autocomplete="off" spellcheck="false">
 <label for="user">Konto panelu VizRS CG Playout (gdy serwer je przyjmuje)</label>
@@ -73,9 +75,10 @@ const $ = (id) => document.getElementById(id);
 const send = (m) => (window.__vizrsPost || window.ipc.postMessage)(JSON.stringify(m));
 $('now').textContent = 'Teraz: ' + (!C.current ? 'nie połączono' : C.remote ? C.current : 'praca lokalna');
 if (C.remote) { $('url').value = C.current; $('token').value = C.token || ''; $('auto').checked = C.auto === C.current; }
-// nieudane łączenie przy starcie (--connect, „przy uruchomieniu”): adres i powód
+// nieudane łączenie przy starcie (--connect, „przy uruchomieniu”): adres i powód; bez adresu – praca lokalna
+// niedostępna (katalog danych w innym oknie Artist)
 const S = window.__vizrsConnStart;
-if (S && S.url) { $('url').value = S.url; $('err').textContent = S.error || ''; }
+if (S?.url) { $('url').value = S.url; $('err').textContent = S.error || ''; } else if (S?.error) { $('why').textContent = S.error; $('why').hidden = false; }
 function fill(s) {
   $('url').value = s.url; $('token').value = ''; $('user').value = ''; $('pass').value = ''; $('keep').checked = s.hasToken || s.hasSession;
   $('token').placeholder = s.hasToken ? 'zapamiętany – zostaw puste' : '';

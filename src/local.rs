@@ -4,11 +4,15 @@
 //! (`/api/show`, `/api/scenes`, `/api/assets`, `/events`…), więc nie zna różnicy. Dostęp tylko z okna: jednorazowy sekret (`?token=` → ciasteczko, jak w `vizrs`),
 //! nagłówek `Host` równy adresowi (DNS rebinding), `Origin` przy zmianach. Katalog danych dostaje blokadę
 //! `.vizrs.lock` w formacie serwera – `vizrs` nie wystartuje na katalogu otwartym w Artist.
+//! Praca lokalna w kilku oknach: magazyn działa w osobnym procesie (`shared`), okna łączą się z nim pośrednikiem
+//! z sekretem magazynu (`Authorization: Bearer`), blokady scen jak w serwerze.
 
+use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -19,6 +23,19 @@ use crate::store::{Store, KINDS};
 
 pub const APP_NAME: &str = "vizrs-cg-artist";
 const COOKIE: &str = "vizrs_local";
+/// Schowek elementów strony (`/native/clip`): jeden plik dla wszystkich okien (instancji) użytkownika.
+const CLIP_FILE: &str = "artist-clip.json";
+/// Limit schowka – jak kopia robocza sceny.
+const MAX_CLIP: usize = 16 * 1024 * 1024;
+/// Blokada sceny wygasa bez odświeżenia (strona odświeża co 15 s) – jak `LOCK_TTL_MS` serwera.
+const LOCK_TTL_MS: u64 = 45_000;
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
 
 /// Działający magazyn lokalny. Blokada katalogu znika przy zakończeniu (`Drop`).
 pub struct Local {
@@ -28,6 +45,8 @@ pub struct Local {
     instance: String,
     /// zatrzymuje serwer strony – przy przełączeniu trybu stary pośrednik nie nasłuchuje dalej
     stop: crate::http::Stop,
+    /// magazyn w osobnym procesie: chwila ostatniego sygnału okna (`POST /native/alive`)
+    pub alive: Option<Arc<AtomicU64>>,
 }
 
 impl Drop for Local {
@@ -42,6 +61,16 @@ impl Drop for Local {
                 std::fs::remove_file(p).ok();
             }
         }
+    }
+}
+
+impl Local {
+    pub fn instance(&self) -> &str {
+        &self.instance
+    }
+    /// Flaga zatrzymania serwera strony (sygnał okna dla magazynu kończy się razem z pośrednikiem).
+    pub fn stop_flag(&self) -> Arc<std::sync::atomic::AtomicBool> {
+        self.stop.flag()
     }
 }
 
@@ -67,6 +96,9 @@ struct State {
     instance: String,
     hosts: [String; 2],
     origin: String,
+    /// miękkie blokady scen: `kind:id` → (kto, chwila odświeżenia)
+    locks: Mutex<HashMap<String, (String, u64)>>,
+    alive: Option<Arc<AtomicU64>>,
 }
 
 impl State {
@@ -100,17 +132,30 @@ fn handle(st: &State, req: Request) -> Response {
         );
     }
     let by_query = req.q("token") == Some(st.secret.as_str());
-    if !(by_query || req.cookie(COOKIE) == Some(st.secret.as_str())) {
+    // pośrednik okna do magazynu w osobnym procesie (przeglądarka nie wyśle nagłówka Authorization sama)
+    let by_bearer = req.header("authorization") == Some(format!("Bearer {}", st.secret).as_str());
+    if !(by_query || by_bearer || req.cookie(COOKIE) == Some(st.secret.as_str())) {
         return Response::err(401, "tylko okno VizRS CG Artist");
     }
-    if !matches!(m, "GET" | "HEAD") {
+    if req.path == "/native/alive" && m == "POST" {
+        if let Some(a) = &st.alive {
+            a.store(now_ms(), Ordering::SeqCst);
+            return Response::ok();
+        }
+    }
+    if !matches!(m, "GET" | "HEAD") && !by_bearer {
         if let Some(o) = req.header("origin") {
             if o != st.origin {
                 return Response::err(403, "zmiany tylko ze strony Artist");
             }
         }
     }
-    let r = route(st, &req);
+    // schowek wspólny dla okien – każde okno to osobny proces z innym portem strony (osobne `localStorage`)
+    let r = if req.path == "/native/clip" {
+        clip(&crate::paths::state_dir().join(CLIP_FILE), &req)
+    } else {
+        route(st, &req)
+    };
     if by_query {
         r.with(
             "Set-Cookie",
@@ -118,6 +163,33 @@ fn handle(st: &State, req: Request) -> Response {
         )
     } else {
         r
+    }
+}
+
+/// `GET` – zawartość schowka elementów (`null`, gdy pusty); `PUT` – obiekt JSON z listą `nodes`, do 16 MB.
+fn clip(path: &Path, req: &Request) -> Response {
+    match req.method.as_str() {
+        "GET" => match std::fs::read(path) {
+            Ok(b) if b.len() <= MAX_CLIP && serde_json::from_slice::<Value>(&b).is_ok() => {
+                Response::new(200, "application/json; charset=utf-8", b)
+            }
+            _ => Response::json(&Value::Null),
+        },
+        "PUT" => {
+            if req.body.len() > MAX_CLIP {
+                return Response::err(413, "schowek: za dużo danych");
+            }
+            match serde_json::from_slice::<Value>(&req.body) {
+                Ok(v) if v["nodes"].is_array() => {
+                    match crate::paths::write_atomic(path, &v.to_string()) {
+                        Ok(()) => Response::ok(),
+                        Err(e) => Response::err(500, &format!("zapis schowka: {e}")),
+                    }
+                }
+                _ => Response::err(400, "schowek: oczekiwano obiektu z listą nodes"),
+            }
+        }
+        _ => Response::err(405, "niedozwolona metoda"),
     }
 }
 
@@ -365,17 +437,24 @@ fn deploy_api(a: &Api, store: std::sync::MutexGuard<'_, Store>) -> Response {
     }
 }
 
-/// Blokady (zawsze przyznane – jedno okno na katalog), presety animacji, zasoby.
+/// Miękkie blokady scen (jak w serwerze: kilka okien na jednym magazynie), presety animacji, zasoby.
 fn misc_api(a: &Api, store: std::sync::MutexGuard<'_, Store>) -> Response {
     let req = a.req;
     let body = || a.body();
     match (a.m, a.rest) {
-        // jedno okno na katalog danych (instancja) – blokady scen zawsze przyznane
-        ("POST" | "PUT", ["lock", _, _]) => Response::json(&json!({ "ok": true })),
-        ("POST" | "DELETE", ["unlock", _, _]) => {
-            Response::json(&json!({ "ok": true, "released": true }))
+        ("POST" | "PUT", ["lock", kind, id]) => {
+            res(lock(a.st, kind, id, req.q("who").unwrap_or("")), |j| {
+                Response::json(&j)
+            })
         }
-        ("GET", ["locks"]) => Response::json(&json!([])),
+        ("POST" | "DELETE", ["unlock", kind, id]) => Response::json(&unlock(
+            a.st,
+            kind,
+            id,
+            req.q("who").unwrap_or(""),
+            req.q("force") == Some("1"),
+        )),
+        ("GET", ["locks"]) => Response::json(&locks_json(a.st)),
         ("GET", ["animpresets"]) => Response::json(&store.anim_presets()),
         ("PUT", ["animpresets"]) => res(body().and_then(|b| store.put_anim_presets(b)), |j| {
             Response::json(&j)
@@ -391,6 +470,74 @@ fn misc_api(a: &Api, store: std::sync::MutexGuard<'_, Store>) -> Response {
         }
         _ => Response::err(404, "nie znaleziono"),
     }
+}
+
+/// Zakłada albo odświeża blokadę; trzyma ją ktoś inny → `konflikt: edytuje …` (409), jak w serwerze.
+fn lock(st: &State, kind: &str, id: &str, who: &str) -> Result<Value, String> {
+    if !KINDS.contains(&kind) || id.is_empty() || id.len() > 100 {
+        return Err("zły obiekt blokady".into());
+    }
+    let who: String = who.trim().chars().take(40).collect();
+    if who.is_empty() {
+        return Err("podaj nazwę operatora (who)".into());
+    }
+    let (key, now) = (format!("{kind}:{id}"), now_ms());
+    let changed = {
+        let mut m = st.locks.lock().unwrap_or_else(|p| p.into_inner());
+        m.retain(|_, (_, at)| now.saturating_sub(*at) < LOCK_TTL_MS);
+        if m.len() >= 10_000 && !m.contains_key(&key) {
+            return Err("za dużo blokad".into());
+        }
+        if let Some((w, _)) = m.get(&key) {
+            if *w != who {
+                return Err(format!(
+                    "konflikt: edytuje {w} (blokada wygasa po {} s bez aktywności)",
+                    LOCK_TTL_MS / 1000
+                ));
+            }
+        }
+        m.insert(key, (who.clone(), now)).is_none()
+    };
+    if changed {
+        st.broadcast(&json!({ "t": "state" }));
+    }
+    Ok(json!({ "ok": true, "who": who, "ttlS": LOCK_TTL_MS / 1000 }))
+}
+
+/// Zwalnia blokadę (tylko właściciel; `force` – cudzą).
+fn unlock(st: &State, kind: &str, id: &str, who: &str, force: bool) -> Value {
+    let key = format!("{kind}:{id}");
+    let removed = {
+        let mut m = st.locks.lock().unwrap_or_else(|p| p.into_inner());
+        match m.get(&key) {
+            Some((w, _)) if force || w == who.trim() => m.remove(&key).is_some(),
+            _ => false,
+        }
+    };
+    if removed {
+        st.broadcast(&json!({ "t": "state" }));
+    }
+    json!({ "ok": true, "released": removed })
+}
+
+fn locks_json(st: &State) -> Value {
+    let now = now_ms();
+    let m = st.locks.lock().unwrap_or_else(|p| p.into_inner());
+    let mut v: Vec<Value> = m
+        .iter()
+        .filter(|(_, (_, at))| now.saturating_sub(*at) < LOCK_TTL_MS)
+        .map(|(k, (who, at))| {
+            let (kind, id) = k.split_once(':').unwrap_or(("", ""));
+            json!({ "kind": kind, "id": id, "who": who, "ageS": now.saturating_sub(*at) as f64 / 1000.0 })
+        })
+        .collect();
+    v.sort_by(|a, b| {
+        a["kind"]
+            .as_str()
+            .cmp(&b["kind"].as_str())
+            .then(a["id"].as_str().cmp(&b["id"].as_str()))
+    });
+    Value::Array(v)
 }
 
 /// Identyfikatory scen z listy (do 500, bez pustych).
@@ -498,10 +645,33 @@ fn take_lock(data: &Path, addr: &str, instance: &str) -> Result<Option<PathBuf>,
     Ok(None)
 }
 
-/// Otwiera magazyn na `data` i uruchamia serwer strony.
+/// Otwiera magazyn na `data` i uruchamia serwer strony w tym procesie (testy; okna – `start_daemon` w `shared`).
+#[cfg(test)]
 pub fn start(data: &Path) -> Result<Local, String> {
     let store = Store::open(data)?;
-    serve(Some(store), None, Some(data))
+    serve(Some(store), None, Some(data), Some(false), None)
+}
+
+/// Magazyn w osobnym procesie (`shared`): losowy port, sygnały okien `POST /native/alive` (z sekretem).
+pub fn start_daemon(data: &Path) -> Result<Local, String> {
+    let store = Store::open(data)?;
+    let alive = Arc::new(AtomicU64::new(now_ms()));
+    serve(Some(store), None, Some(data), None, Some(alive))
+}
+
+/// Pośrednik okna do magazynu w osobnym procesie: strona na stałym porcie pracy lokalnej (układ paneli
+/// w `localStorage` jak dotąd), API z magazynu z jego sekretem.
+pub fn start_shared(url: &str, secret: String) -> Result<Local, String> {
+    serve(
+        None,
+        Some(Remote {
+            url: url.to_string(),
+            token: Some(secret),
+        }),
+        None,
+        Some(false),
+        None,
+    )
 }
 
 /// Pośrednik do serwera `vizrs` pod `url` (token tylko w oknie) – strona z binarki, API z serwera.
@@ -513,6 +683,8 @@ pub fn start_remote(url: &str, token: Option<String>) -> Result<Local, String> {
             url: url.trim_end_matches('/').to_string(),
             token,
         }),
+        None,
+        Some(true),
         None,
     )
 }
@@ -544,12 +716,16 @@ fn bind(port: u16) -> Result<TcpListener, String> {
         .map_err(|e| format!("serwer strony: {e}"))
 }
 
+/// `port`: `Some(pośrednik?)` – stały port strony użytkownika (osobny dla pośrednika do serwera), `None` – losowy
+/// (magazyn w osobnym procesie: jego adres zna tylko okno, nie WebView).
 fn serve(
     store: Option<Store>,
     remote: Option<Remote>,
     data: Option<&Path>,
+    port: Option<bool>,
+    alive: Option<Arc<AtomicU64>>,
 ) -> Result<Local, String> {
-    let listener = bind(preferred_port(&user_key(), remote.is_some()))?;
+    let listener = bind(port.map_or(0, |r| preferred_port(&user_key(), r)))?;
     let port = listener
         .local_addr()
         .map_err(|e| format!("serwer strony: {e}"))?
@@ -570,6 +746,8 @@ fn serve(
         instance: instance.clone(),
         hosts: [addr.clone(), format!("localhost:{port}")],
         origin: base.clone(),
+        locks: Mutex::new(HashMap::new()),
+        alive: alive.clone(),
     });
     let stop = crate::http::serve(listener, Arc::new(move |req| handle(&st, req)));
     Ok(Local {
@@ -578,6 +756,7 @@ fn serve(
         lock,
         instance,
         stop,
+        alive,
     })
 }
 
@@ -619,6 +798,44 @@ mod tests {
             closed,
             "port {addr} dalej nasłuchuje po zamknięciu pośrednika"
         );
+    }
+
+    #[test]
+    fn schowek_elementow() {
+        let d = std::env::temp_dir().join(format!("vizrs-cg-artist-clip-{}", std::process::id()));
+        std::fs::remove_dir_all(&d).ok();
+        let p = d.join(CLIP_FILE);
+        let req = |m: &str, body: &str| Request {
+            method: m.into(),
+            path: "/native/clip".into(),
+            query: vec![],
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        };
+        let body = |r: Response| match r.body {
+            crate::http::Body::Bytes(b) => String::from_utf8(b).unwrap(),
+            _ => panic!("odpowiedź bez treści"),
+        };
+        assert_eq!(body(clip(&p, &req("GET", ""))), "null", "pusty schowek");
+        assert_eq!(clip(&p, &req("PUT", "[1]")).status, 400);
+        assert_eq!(clip(&p, &req("PUT", "{\"nodes\":1}")).status, 400);
+        assert_eq!(clip(&p, &req("PUT", "nie json")).status, 400);
+        assert_eq!(clip(&p, &req("POST", "{}")).status, 405);
+        let big = format!("{{\"nodes\":[\"{}\"]}}", "x".repeat(MAX_CLIP));
+        assert_eq!(clip(&p, &req("PUT", &big)).status, 413);
+        assert_eq!(
+            clip(&p, &req("PUT", r#"{"scene":"a","nodes":[{"id":"n1"}]}"#)).status,
+            200
+        );
+        let v: Value = serde_json::from_str(&body(clip(&p, &req("GET", "")))).unwrap();
+        assert_eq!(v["nodes"][0]["id"], "n1");
+        std::fs::write(&p, "uszkodzony").unwrap();
+        assert_eq!(
+            body(clip(&p, &req("GET", ""))),
+            "null",
+            "uszkodzony plik = pusty schowek"
+        );
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]

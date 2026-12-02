@@ -354,7 +354,7 @@ pub(crate) fn on_menu(app: &AppHandle, id: &str) {
         let _ = w.eval(zoom_js(z));
     };
     match id {
-        "new-window" => open_artist(app, None),
+        "new-window" => spawn_instance(app, &[]),
         "connect" => open_connect(app),
         "import" => {
             let app2 = app.clone();

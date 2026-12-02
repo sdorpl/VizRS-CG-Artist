@@ -22,6 +22,7 @@ mod paths;
 mod scale;
 mod screen;
 mod server;
+mod shared;
 mod store;
 mod web;
 mod window;
@@ -112,7 +113,6 @@ struct App {
     data: PathBuf,
     user_token: Option<String>,
     /// magazyn lokalny (żyje, póki program działa – blokada katalogu; zwalniany w `RunEvent::Exit`)
-    store: Option<local::Local>,
     /// pośrednik do serwera (osobny przy każdym przełączeniu)
     proxy: Option<local::Local>,
     probe: Option<(String, PathBuf)>,
@@ -134,8 +134,7 @@ impl App {
     /// Serwer strony dla bieżącego trybu: (baza, sekret).
     fn page_server(&self) -> Option<(&str, &str)> {
         let l = match self.mode {
-            Mode::Local => self.store.as_ref(),
-            Mode::Remote { .. } => self.proxy.as_ref(),
+            Mode::Local | Mode::Remote { .. } => self.proxy.as_ref(),
             Mode::None => None,
         }?;
         Some((l.base.as_str(), l.secret.as_str()))
@@ -302,6 +301,10 @@ struct Args {
     token: Option<String>,
     connect: Option<String>,
     local: bool,
+    /// osobna instancja: bez wtyczki jednej instancji (nowe okno z menu albo kolejne uruchomienie)
+    instance: bool,
+    /// proces magazynu katalogu danych bez okna (`shared`) – uruchamia go okno lokalne
+    daemon: bool,
     probe: Option<(PathBuf, PathBuf)>,
     file: Option<PathBuf>,
 }
@@ -315,6 +318,10 @@ Użycie: vizrs-cg-artist [connect] [opcje] [PLIK]   (connect – najpierw wybór
   --token T       token serwera (VIZRS_TOKEN)
   --connect URL   serwer zdalny, np. https://cg.example.pl (VIZRS_CONNECT)
   --local         praca lokalna, nawet gdy zapisano łączenie z serwerem przy uruchomieniu
+  --instance      osobna instancja – nie przekazuje uruchomienia do działającego okna
+
+Każde okno Artist to osobna instancja z własnym trybem pracy (lokalnie albo inny serwer). Kolejne uruchomienie
+i Plik → Nowe okno otwierają nową; plik do importu trafia do działającego okna.
 
 Bez serwera: sceny, zasoby i presety w katalogu danych (show.json, assets/). Gdy na tym katalogu działa serwer
 vizrs, okno dołącza do niego. Trio i wyjście dla OBS – VizRS CG System."
@@ -330,6 +337,8 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
         token: env("VIZRS_TOKEN"),
         connect: env("VIZRS_CONNECT"),
         local: false,
+        instance: false,
+        daemon: false,
         probe: None,
         file: None,
     };
@@ -348,6 +357,8 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             "--token" => a.token = Some(val()?),
             "--connect" => a.connect = Some(val()?),
             "--local" => a.local = true,
+            "--instance" => a.instance = true,
+            "--store-daemon" => a.daemon = true,
             // narzędzie testowe: po wczytaniu strony wykonaj skrypt, zapisz wynik `probe:…`, zakończ
             "--probe" => pj = Some(PathBuf::from(val()?)),
             "--probe-out" => po = Some(PathBuf::from(val()?)),
@@ -380,28 +391,36 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
 // ------------------------------------------------------------------ tryb pracy
 
 /// Praca lokalna: serwer `vizrs` działający na katalogu danych (jeden zapisujący na `show.json` – okno dołącza
-/// przez pośrednika) albo magazyn lokalny.
+/// przez pośrednika) albo magazyn lokalny w osobnym procesie (`shared`) – wspólny dla wszystkich okien lokalnych
+/// tego katalogu, każde okno łączy się z nim własnym pośrednikiem.
 fn start_local(app: &AppHandle) -> Result<(), String> {
-    let (data, token, has_store) = {
+    let (data, token, already) = {
         let a = state(app);
-        (a.data.clone(), a.user_token.clone(), a.store.is_some())
+        (
+            a.data.clone(),
+            a.user_token.clone(),
+            a.mode == Mode::Local && a.proxy.is_some(),
+        )
     };
-    if !has_store {
-        if let Some(addr) = server::running_server(&data, token.as_deref())? {
-            let url = format!("http://{addr}");
-            let proxy = local::start_remote(&url, token.clone())?;
-            let mut a = state(app);
-            a.proxy = Some(proxy);
-            a.mode = Mode::Remote { url, token };
-            a.note =
-                format!("dołączono do serwera vizrs, który pracuje na katalogu danych ({addr})");
-            return Ok(());
-        }
-        let l = local::start(&data)?;
-        state(app).store = Some(l);
+    if already {
+        return Ok(());
     }
+    if let Some(addr) = server::running_server(&data, token.as_deref())? {
+        let url = format!("http://{addr}");
+        let proxy = local::start_remote(&url, token.clone())?;
+        let mut a = state(app);
+        a.proxy = Some(proxy);
+        a.mode = Mode::Remote { url, token };
+        a.note = format!("dołączono do serwera vizrs, który pracuje na katalogu danych ({addr})");
+        return Ok(());
+    }
+    let (url, secret) = shared::attach(&data)?;
+    // stary pośrednik (do serwera) najpierw zwalnia gniazdo – port pracy lokalnej jest inny, ale porządek jak przy zamknięciu
+    state(app).proxy = None;
+    let proxy = local::start_shared(&url, secret.clone())?;
+    shared::heartbeat(url, secret, proxy.stop_flag());
     let mut a = state(app);
-    a.proxy = None; // pośrednik do poprzedniego serwera przestaje nasłuchiwać
+    a.proxy = Some(proxy);
     a.mode = Mode::Local;
     a.note = LOCAL_NOTE.into();
     Ok(())
@@ -439,6 +458,9 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if args.daemon {
+        shared::run_daemon(&args.data);
+    }
     let probe = args
         .probe
         .as_ref()
@@ -459,7 +481,6 @@ fn main() {
         note: NOT_CONNECTED.into(),
         data: args.data.clone(),
         user_token: args.token.clone(),
-        store: None,
         proxy: None,
         probe,
         start_error: None,
@@ -471,8 +492,9 @@ fn main() {
         redo_item: None,
     };
     let mut builder = tauri::Builder::default();
-    if args.probe.is_none() {
-        // jedna instancja: kolejne uruchomienie przekazuje prośbę (plik, okno połączenia) i kończy pracę
+    if args.probe.is_none() && !args.instance {
+        // pierwsza instancja odbiera kolejne uruchomienia: plik importuje u siebie, resztę otwiera jako osobną
+        // instancję (`--instance`, ipc::on_remote) – każde okno ma własny tryb pracy
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let argv: Vec<String> = argv.into_iter().skip(1).collect();
             on_remote(app, &argv);
@@ -497,19 +519,13 @@ fn main() {
             app.set_menu(menu)?;
             app.on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()));
             // serwer: zdalny (--connect albo zapisany „przy uruchomieniu”), inaczej praca lokalna; zdalny najpierw
-            // sprawdzony jak w oknie połączenia – zły token albo brak serwera = okno połączenia z powodem, nie pusty edytor
+            // sprawdzony jak w oknie połączenia – zły token albo brak serwera = okno połączenia z powodem, nie pusty
+            // edytor; katalog danych zajęty (np. praca lokalna w innym oknie Artist) – też okno połączenia z powodem
             let mut first_kind = first_kind;
-            let mut remote = |url: String, tok: Option<String>, note: &str| match check_server(
-                &url,
-                tok.as_deref(),
-            ) {
-                Ok(()) => start_remote(&h, url, tok, note.into()),
-                Err(e) => {
-                    eprintln!("{url}: {e}");
-                    state(&h).start_error = Some((url, e));
-                    first_kind = Kind::Connect;
-                    Ok(())
-                }
+            let remote = |url: String, tok: Option<String>, note: &str| {
+                check_server(&url, tok.as_deref())
+                    .and_then(|()| start_remote(&h, url.clone(), tok, note.into()))
+                    .map_err(|e| (url, e))
             };
             let started = if let Some(c) = connect_url {
                 // bez --token: token zapisany dla tego adresu (albo hosta) – jak w oknie połączenia
@@ -525,16 +541,12 @@ fn main() {
             } else if first_kind == Kind::Connect {
                 Ok(())
             } else {
-                start_local(&h)
+                start_local(&h).map_err(|e| (String::new(), e))
             };
-            if let Err(e) = started {
-                eprintln!("{e}");
-                let h2 = h.clone();
-                h.dialog()
-                    .message(e)
-                    .title("VizRS CG Artist")
-                    .show(move |_| h2.exit(1));
-                return Ok(());
+            if let Err((url, e)) = started {
+                eprintln!("{url} {e}");
+                state(&h).start_error = Some((url, e));
+                first_kind = Kind::Connect;
             }
             if first_kind == Kind::Connect {
                 open_connect(&h);
@@ -592,7 +604,6 @@ fn main() {
         // app.exit() nie zwalnia stanu – blokada katalogu danych musi zniknąć jawnie
         RunEvent::Exit => {
             let mut a = state(app);
-            a.store.take();
             a.proxy.take();
         }
         _ => {}
@@ -623,6 +634,8 @@ mod tests {
         assert!(args(&["--probe", "a.js"]).is_err());
         assert!(args(&["--nieznana"]).is_err());
         assert!(args(&["-psn_0_12345"]).is_ok());
+        assert!(args(&["--instance"]).unwrap().instance);
+        assert!(!args(&[]).unwrap().instance);
     }
 
     #[test]
@@ -641,7 +654,6 @@ mod tests {
             note: String::new(),
             data: PathBuf::from("/nie/ma"),
             user_token: None,
-            store: None,
             proxy: None,
             probe: None,
             start_error: None,

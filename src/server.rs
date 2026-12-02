@@ -100,7 +100,7 @@ pub fn lock_owner(data: &Path) -> Option<String> {
 }
 
 /// Adres działającego serwera `vizrs`, który trzyma katalog danych – okno dołącza do niego zamiast
-/// otwierać magazyn lokalny (jeden zapisujący na `show.json`). Katalog otwarty w innym oknie Artist = błąd.
+/// otwierać magazyn lokalny (jeden zapisujący na `show.json`). Blokada magazynu Artist – `None` (`shared::attach`).
 pub fn running_server(data: &Path, token: Option<&str>) -> Result<Option<String>, String> {
     let Some(lock) = read_lock(data) else {
         return Ok(None);
@@ -108,11 +108,9 @@ pub fn running_server(data: &Path, token: Option<&str>) -> Result<Option<String>
     if !alive(&lock, token)? {
         return Ok(None);
     }
+    // magazyn Artist (proces magazynu) – okno dołącza do niego przez `shared`, nie jak do serwera
     if lock["app"].as_str() == Some(crate::local::APP_NAME) {
-        return Err(format!(
-            "Katalog danych {} jest otwarty w innym oknie VizRS CG Artist.",
-            data.display()
-        ));
+        return Ok(None);
     }
     Ok(lock["addr"].as_str().map(String::from))
 }

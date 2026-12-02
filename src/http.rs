@@ -291,6 +291,10 @@ pub struct Stop {
 }
 
 impl Stop {
+    /// Flaga zatrzymania – dla wątków, które żyją tyle co serwer.
+    pub fn flag(&self) -> Arc<std::sync::atomic::AtomicBool> {
+        self.flag.clone()
+    }
     pub fn stop(&self) {
         if self.flag.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return;

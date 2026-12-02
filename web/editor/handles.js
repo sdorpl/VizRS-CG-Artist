@@ -184,27 +184,49 @@ function alignOp(op) {
 }
 // ------------------------------------------------------------ menu kontekstowe kanwy i schowek elementów (K4)
 // Prawy klik na elemencie (zaznacza go, jeśli nie był) albo na pustym miejscu kanwy, także na wierszu drzewa. Schowek
-// elementów: localStorage okna (`vizrs.clipNodes`) – działa między scenami i oknami; elementy i grupy z całą zawartością,
+// elementów: w oknie programu plik wspólny dla wszystkich okien (`/native/clip` serwera strony okna – każde okno to
+// osobna instancja z własnym portem, więc i z własnym localStorage), w przeglądarce localStorage (`vizrs.clipNodes`);
+// działa między scenami, oknami, pracą lokalną i serwerami; elementy i grupy z całą zawartością,
 // ruchem i powiązaniami, razem z opisem użytych pól (`fieldMeta`: etykieta, typ, opcje wariantu). Wklejenie w korzeń
 // sceny w tym samym miejscu na ekranie (położenie grupy nadrzędnej doliczone, bez jej obrotu i skali), w tej samej
 // scenie – przesunięte o 20 px; opis pola, który scena docelowa już ma, zostaje jej.
-export function copyNodes(cut) {
+const CLIP = 'vizrs.clipNodes';
+let clipHas = false; // stan dla menu kontekstowego (odświeżany przy kopiowaniu, wklejaniu i powrocie do okna)
+async function clipWrite(v) {
+  const text = JSON.stringify(v);
+  if (window.__vizrsShell) {
+    try {
+      const r = await fetch('/native/clip', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: text });
+      if (r.ok) { clipHas = true; return true; }
+    } catch { /* niżej localStorage */ }
+  }
+  try { localStorage.setItem(CLIP, text); clipHas = true; return true; } catch { return false; }
+}
+async function clipRead() {
+  let v = null;
+  try {
+    const r = window.__vizrsShell ? await fetch('/native/clip') : null;
+    v = r?.ok ? await r.json() : JSON.parse(localStorage.getItem(CLIP) || 'null');
+  } catch { /* uszkodzony wpis */ }
+  clipHas = !!v?.nodes?.length;
+  return clipHas ? v : null;
+}
+export async function copyNodes(cut) {
   const ids = topSel(); if (!ids.length) return;
   const nodes = ids.map((id) => { const L = locate(id), o = originOf(L.parent?.id || null); return { node: structuredClone(L.node), ox: o.x, oy: o.y }; });
   const meta = {};
   walk(nodes.map((x) => x.node), (x) => {
     for (const f of [...Object.values(x.fields || {}), x.showIf?.field]) if (f && scene.fieldMeta?.[f]) meta[f] = structuredClone(scene.fieldMeta[f]);
   });
-  try { localStorage.setItem('vizrs.clipNodes', JSON.stringify({ scene: scene.id, nodes, meta })); } catch { toast('Schowek: za dużo danych', true); return; }
+  if (!(await clipWrite({ scene: scene.id, nodes, meta }))) { toast('Schowek: za dużo danych', true); return; }
   if (cut) {
     if (ids.some(isLocked)) { toast('Element jest zablokowany – nie można wyciąć', true); return; }
     treeOp('del'); toast(`Wycięto: ${ids.length} ${plElem(ids.length)}`);
   } else toast(`Skopiowano: ${ids.length} ${plElem(ids.length)}`);
 }
-export function pasteNodes() {
-  let clip = null;
-  try { clip = JSON.parse(localStorage.getItem('vizrs.clipNodes') || 'null'); } catch { /* uszkodzony wpis */ }
-  if (!clip?.nodes?.length) { toast('Schowek elementów jest pusty', true); return; }
+export async function pasteNodes() {
+  const clip = await clipRead();
+  if (!clip) { toast('Schowek elementów jest pusty', true); return; }
   checkpoint();
   const same = clip.scene === scene.id, ids = [];
   let kept = 0; // pola, które scena docelowa już opisuje inaczej
@@ -226,7 +248,7 @@ export function pasteNodes() {
   renderTree(); renderProps(); renderTimeline();
   toast(`Wklejono: ${ids.length} ${plElem(ids.length)}` + (kept ? ` – opis pól (${kept}) zostaje z tej sceny` : ''));
 }
-const hasClip = () => { try { return !!JSON.parse(localStorage.getItem('vizrs.clipNodes') || 'null')?.nodes?.length; } catch { return false; } };
+const hasClip = () => clipHas;
 export function selectAllNodes() { const ids = scene.nodes.map((n) => n.id).filter((id) => !isLocked(id)); select(ids[0], ids.slice(1)); }
 /** Kolejność warstw zaznaczonych w ich listach: front / back – na wierzch / na spód (koniec listy rysuje się na wierzchu). */
 function zOrder(op) {
@@ -397,6 +419,7 @@ export function init() {
   });
   addEventListener('mousedown', (e) => { if (!e.target.closest('#ctxMenu')) ctxClose(); }, true);
   addEventListener('blur', ctxClose);
+  clipRead(); addEventListener('focus', () => clipRead()); // schowek mógł zmienić się w innym oknie
   addEventListener('keydown', (e) => {
     if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) setSHeld(true);
   });

@@ -1,4 +1,4 @@
-<!-- translation-source: README.md 2a7d46b33de9 -->
+<!-- translation-source: README.md 7d1eafc3be8b -->
 [Polski](README.md) · **English**
 
 # VizRS CG Artist
@@ -10,7 +10,7 @@ Trio (taking graphics to air) and the output for OBS belong to VizRS CG System �
 - Works **without a server**: scenes, assets, and animation presets are stored in the user directory (`show.json`, `assets/` – the same
   format as the `vizrs` server). Optionally connects to a `vizrs` server (local or on a VPS).
 - The canvas renders with the same code as on air (modules from VizRS CG System), plus what a browser cannot provide:
-  menus, system "Save As", save prompt on close, crash recovery draft copy, single instance,
+  menus, system "Save As", save prompt on close, crash recovery draft copy, independent windows (several local, others on servers),
   `.cgpack` file associations (and reading legacy `.vizrs.json`), drag-and-drop files, Polish spell-check.
 - Graphic-editor-style editing: marquee selection, multi-element editing, resize and rotation handles, alignment and distribution, context menu, on-canvas text editing, reference scenes and links from preview; animation presets and keyframes on a single timeline – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty) (in Polish).
 

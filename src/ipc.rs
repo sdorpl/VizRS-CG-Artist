@@ -59,16 +59,34 @@ pub(crate) fn on_remote(app: &AppHandle, argv: &[String]) {
     if let Some(f) = args.as_ref().and_then(|a| a.file.clone()) {
         return open_file(app, f);
     }
-    if args.as_ref().is_some_and(|a| a.kind == Kind::Connect) {
-        return open_connect(app);
+    // każde okno to osobna instancja z własnym trybem pracy (także `connect`)
+    spawn_instance(app, argv);
+}
+
+/// Nowe okno Artist jako osobny proces (`--instance`, ten sam katalog danych i token z wiersza poleceń): własny
+/// tryb pracy – lokalnie albo inny serwer. Katalog danych trzyma już inne okno – nowe otwiera „Połącz z serwerem”.
+pub(crate) fn spawn_instance(app: &AppHandle, argv: &[String]) {
+    let (data, token) = {
+        let a = state(app);
+        (a.data.clone(), a.user_token.clone())
+    };
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => return error(app, &format!("Nie udało się otworzyć nowego okna: {e}")),
+    };
+    let mut c = std::process::Command::new(exe);
+    c.arg("--instance").arg("--data").arg(&data).args(argv);
+    c.stdin(std::process::Stdio::null());
+    // token nie w argumentach (lista procesów); argumenty prośby (`--token`) wygrywają jak w wierszu poleceń
+    if let Some(t) = token {
+        c.env("VIZRS_TOKEN", t);
     }
-    let target = state(app).target_label();
-    match target.and_then(|l| app.get_webview_window(&l)) {
-        Some(w) => {
-            let _ = w.unminimize();
-            let _ = w.set_focus();
+    match c.spawn() {
+        // zakończony proces potomny nie zostaje jako „zombie”
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
         }
-        None => open_artist(app, None),
+        Err(e) => error(app, &format!("Nie udało się otworzyć nowego okna: {e}")),
     }
 }
 

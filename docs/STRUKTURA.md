@@ -6,19 +6,20 @@ Co gdzie leży w repozytorium (wyjęte z `CLAUDE.md` 2026-11-28 – czytaj na ż
 
 | Ścieżka | Rola |
 |---|---|
-| `src/main.rs` | opcje CLI i `VIZRS_*`, stan aplikacji i tryb pracy (lokalnie / serwer), start aplikacji Tauri, jedna instancja (wtyczka), `--probe` |
+| `src/main.rs` | opcje CLI i `VIZRS_*`, stan aplikacji i tryb pracy (lokalnie / serwer), start aplikacji Tauri, osobne instancje okien (wtyczka odbiera kolejne uruchomienia, `--instance`), `--probe` |
 | `src/menu.rs` | menu i akcje, komendy strony (`PAGE_CMDS`) ze skrótami w zapisie systemu |
 | `src/lang.rs` | język okna (kopia z CG System) |
 | `src/window.rs` | okna: Artist (skrypt mostu `IPC_SHIM`, powiększenie, wygląd systemu, pisownia, odzyskiwanie po awarii strony), okno połączenia, przełączanie serwera, zamykanie, „Zapisz jako” dla pobrań, `window.json` |
 | `src/ipc.rs` | komenda `ipc` (komunikaty z białej listy `bridge`), komunikaty okna połączenia i sprawdzenie serwera, przekazywanie plików do strony |
 | `src/bridge.rs` | most strona → okno: biała lista komunikatów `app:`, limity, ścieżka kopii roboczej, base64 |
 | `src/connect.rs` | okno „Połącz z serwerem”: wbudowana strona, `connections.json`, normalizacja adresu, sprawdzenie serwera |
-| `src/local.rs` | magazyn lokalny: serwer na `127.0.0.1`, trasy API, sekret, `Host`/`Origin`, `/events`, blokada `.vizrs.lock` |
+| `src/local.rs` | magazyn lokalny i serwer strony okna (pośrednik): serwer na `127.0.0.1`, trasy API, blokady scen, schowek `/native/clip`, sekret, `Host`/`Origin`, `/events`, blokada `.vizrs.lock` |
 | `src/store.rs` | `show.json` (rewizje, konflikty, kopie `kopie/`), `assets/`, `animpresets.json`; tylko sceny |
 | `src/http.rs` | minimalny serwer HTTP/1.1 (`std`): parsowanie z limitami, odpowiedzi, strumień zdarzeń |
 | `src/web.rs`, `build.rs` | strona `web/` wkompilowana w binarkę, typy plików |
 | `src/client.rs` | klient HTTP/1.1 do serwera `vizrs` przez `ureq` (`http`/`https` z rustls, limity, bez przekierowań) |
 | `src/deploy.rs` | wysyłka scen na zapisany serwer: stan scen, zasoby, rewizje (`deploy.json`), konflikty |
+| `src/shared.rs` | praca lokalna w kilku oknach: proces magazynu bez okna (`--store-daemon`), plik adresu i sekretu w katalogu stanu, sygnał okien, koniec po ostatnim oknie |
 | `src/server.rs` | właściciel `.vizrs.lock` (`vizrs` albo inne okno Artist), `GET /health` na `127.0.0.1` |
 | `src/paths.rs` | katalogi użytkownika (dane, stan, logi), `window.json`, zapis atomowy |
 | `assets/vizrs-256.png`, `icons/` | ikona okna; ikony paczek (bundler Tauri) |

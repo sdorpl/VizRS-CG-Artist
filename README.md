@@ -9,7 +9,7 @@ Trio (wydawanie na antenę) i wyjście dla OBS należą do VizRS CG System – A
 - Działa **bez serwera**: sceny, zasoby i presety animacji w katalogu użytkownika (`show.json`, `assets/` – ten sam
   format co serwer `vizrs`). Na życzenie łączy się z serwerem `vizrs` (lokalnym albo na VPS).
 - Kanwa rysuje tym samym kodem co antena (moduły z VizRS CG System), plus to, czego przeglądarka nie daje:
-  menu, systemowe „Zapisz jako”, pytanie o zapis przy zamykaniu, kopia robocza po awarii, jedna instancja,
+  menu, systemowe „Zapisz jako”, pytanie o zapis przy zamykaniu, kopia robocza po awarii, niezależne okna (kilka lokalnie, inne na serwerach),
   skojarzenia `.cgpack` (i odczyt dawnych `.vizrs.json`), przeciąganie plików, pisownia polska.
 - Edycja jak w programach graficznych: zaznaczanie ramką, edycja wielu elementów naraz, uchwyty rozmiaru i obrotu, wyrównywanie i rozmieszczanie, menu kontekstowe, edycja tekstu na kanwie, sceny odniesienia i powiązania z podglądu; presety ruchu i klucze na jednej osi czasu – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty).
 

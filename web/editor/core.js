@@ -276,7 +276,7 @@ export function init() {
   setHtml($('#fontlist'), FONTS.map((f) => html`<option>${f}</option>`));
   appendHtml($('#addSel'), Object.entries(TYPES).map(([k, v]) => html`<option value="${k}">${v.icon} ${v.label}</option>`));
   try { who = localStorage.getItem('vizrs.who') || ''; } catch { /* brak localStorage */ }
-  if (!who) { who = 'Operator ' + Math.floor(10 + Math.random() * 90); try { localStorage.setItem('vizrs.who', who); } catch { /* ignoruj */ } }
+  if (!who) { who = 'Operator ' + Math.floor(100 + Math.random() * 900); /* osobne okna = osobne nazwy (blokady scen) */ try { localStorage.setItem('vizrs.who', who); } catch { /* ignoruj */ } }
   setInterval(() => { if (lockedScene && !lockedByOther) api('POST', `/api/lock/scenes/${encodeURIComponent(lockedScene)}?who=${encodeURIComponent(who)}`).catch(() => {}); }, 15000);
   addEventListener('pagehide', () => { if (lockedScene && !lockedByOther) navigator.sendBeacon(`/api/unlock/scenes/${encodeURIComponent(lockedScene)}?who=${encodeURIComponent(who)}`); });
 }
