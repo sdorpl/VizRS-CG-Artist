@@ -2,6 +2,8 @@
 
 ## Niewydane
 
+## 26.12.3 – 2026-12-02
+
 - **Każde okno to osobna instancja z własnym trybem pracy** – np. okno 1 pracuje lokalnie, okno 2 na serwerze. Plik → Nowe okno i kolejne uruchomienie programu otwierają nową instancję (osobny proces, `--instance`); Połącz z serwerem przełącza tylko swoje okno. **Kilka niezależnych okien lokalnych na tym samym katalogu danych:** magazyn działa w osobnym procesie bez okna (`--store-daemon`, jeden zapisujący na `show.json`), każde okno łączy się z nim jak z serwerem; zamknięcie jednego okna nie rusza pozostałych, magazyn kończy pracę po ostatnim oknie. Blokady scen jak w serwerze (scena otwarta w innym oknie – komunikat). Katalog trzymany przez inny program albo inny błąd pracy lokalnej – okno „Połącz z serwerem” z powodem (dawniej błąd przy starcie kończył program). Plik do importu (skojarzenie `.cgpack`) dalej trafia do działającego okna. **Schowek elementów wspólny dla instancji** (`/native/clip`, plik w katalogu stanu) – kopiowanie z okna lokalnego do okna serwera. DOKUMENTACJA §2, §3, §7, §12.
 
 ## 26.12.2 – 2026-12-02
