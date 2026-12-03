@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/native.css">
 <style>
+  :root { --logo: url(/artist-icon.svg) center / cover no-repeat; }
   body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   #main { flex: 1; display: grid; grid-template-columns: var(--lv, var(--l, 270px)) var(--glv, 4px) minmax(240px, 1fr) var(--grv, 4px) var(--rv, var(--r, 350px)); grid-template-rows: minmax(160px, 1fr) var(--gtv, 4px) var(--tv, var(--t, 260px)); min-height: 0; background: var(--bg-deep); }
   /* panele schowane (Ctrl+1 / 2 / 3, Tab – tylko kanwa): kolumna / wiersz o zerowym rozmiarze, rozmiar z rozdzielacza zostaje */
@@ -334,8 +335,8 @@
 <div class="topbar tb">
   <span class="brand">Viz<b>RS</b><span>Artist</span></span>
   <span class="sep navsep"></span>
-  <label>Scena</label>
-  <select id="sceneSel" style="min-width:180px"></select>
+  <select id="sceneSel" style="min-width:140px;max-width:190px" title="Scena"></select>
+  <span id="conn" class="pill" title="Połączenie z serwerem VizRS">łączenie…</span>
   <button id="bNew" title="Nowa scena">＋ Nowa</button>
   <button id="bDup" title="Duplikuj scenę">⧉</button>
   <button id="bDel" class="icon danger" title="Usuń scenę"><i class="ico del"></i></button>
@@ -459,7 +460,7 @@
     <div id="tl"></div>
   </section>
 </div>
-<footer class="statusbar" id="statusbar"><span class="hint" id="hint"></span><span class="grow"></span><span id="conn" class="pill" title="Połączenie z serwerem VizRS">łączenie…</span></footer>
+<footer class="statusbar" id="statusbar"><span class="hint" id="hint"></span></footer>
 <datalist id="fontlist"></datalist>
 <datalist id="nodelist"></datalist>
 <datalist id="layerlist"><option>back</option><option>main</option><option>front</option></datalist>

@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **Consistent suite UI (sdorpl/VizRS PLAN-ui U1, U3):** the Inter UI font from VizRS CG System's `vizrs-ui.css`; the top bar in one row with the Artist icon as the logo, the connection status pill moved from the status bar next to the scene list, action buttons without a frame until hovered (the scene label is now the list's tooltip). `vizrs-ui.css` from VizRS CG System (unreleased change after 26.12.4).
+
 ## 26.12.7 (2026-12-03)
 
 - **Own app icon:** a motion curve with keyframes ◆ in a selection frame above the stylised **VizRS** wordmark (window and packages), from the suite icon family; 16–24 px – the sign alone. Source: `icons/icon.svg`.
