@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.5 (2026-12-03)
+
 - **English is the default documentation language.** `README.md` is the English source and `README.pl.md` its Polish translation. Commits and this changelog are in English from now on; developer documentation stays in Polish.
 - **Consistent suite look (sdorpl/VizRS ZASADY.md Z14):** the editor's own styles use `vizrs-ui.css` tokens instead of near-token hard-coded colors and the undefined `--fg` / `--warn` variables (canvas tool and timeline colors stay); `pack-ui.js` and `color-picker.js` from VizRS CG System 4629075. Help → About also shows © VizRS and the MIT license with `THIRD-PARTY.md`, like the other suite apps.
 - **Suite rules:** `tools/check-en.sh` replaced by the language-neutral `tools/check-translations.sh`; `tools/check-docs.sh` expects a `## Unreleased` section.
