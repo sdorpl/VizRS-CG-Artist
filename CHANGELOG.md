@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.7 (2026-12-03)
+
 - **Own app icon:** a motion curve with keyframes ◆ in a selection frame above the stylised **VizRS** wordmark (window and packages), from the suite icon family; 16–24 px – the sign alone. Source: `icons/icon.svg`.
 
 ## 26.12.6 (2026-12-03)
