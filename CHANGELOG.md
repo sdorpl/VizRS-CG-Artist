@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.6 (2026-12-03)
+
 - **Keyframe management on the timeline.** Select all keyframes of the scene with **◆◆** in the timeline header or **Ctrl+A** on the timeline; double-click a row name to select all keyframes of that property (key row) or element (element row), Ctrl adds to the selection; Shift+drag box selection also starts on element rows, Ctrl adds. With several keyframes selected the key bar shows their count, sets the curve for all of them and deletes them; a click without dragging on a key from a larger selection narrows it to that key. **✕◆** deletes all keyframes of the scene after two confirmations (animation presets stay, Ctrl+Z restores). Delete now also removes a box selection without a primary key.
 - **Keyframe editing like in After Effects / Blender.** ←/→ on the timeline move the selected keyframes by one frame (25 fps – the channel frame rate; Shift – 10 frames), within the scene. Dragged keyframes snap to the playhead, stop points, markers, scene start/end and other keyframes (pink line; Ctrl – no snapping). Alt+drag of the first or last selected keyframe stretches the selection in time around the opposite end. **⇄** time-reverses the selected keyframes (segment curves follow, in ↔ out). **Δ val.** offsets the value of all selected keyframes of one numeric property. Right-click a key row: select keyframes, delete the property's keyframes, delete the element's keyframes (one confirmation). **⏺ Auto-key** (red when on, remembered per window): every change of an animatable property creates a keyframe at the current time, also the first one of a property.
 - **Delete on the timeline no longer deletes the element** when no keyframe is selected – it shows a hint instead.
