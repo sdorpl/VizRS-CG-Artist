@@ -22,7 +22,7 @@ Co gdzie leży w repozytorium (wyjęte z `CLAUDE.md` 2026-11-28 – czytaj na ż
 | `src/shared.rs` | praca lokalna w kilku oknach: proces magazynu bez okna (`--store-daemon`), plik adresu i sekretu w katalogu stanu, sygnał okien, koniec po ostatnim oknie |
 | `src/server.rs` | właściciel `.vizrs.lock` (`vizrs` albo inne okno Artist), `GET /health` na `127.0.0.1` |
 | `src/paths.rs` | katalogi użytkownika (dane, stan, logi), `window.json`, zapis atomowy |
-| `assets/vizrs-256.png`, `icons/` | ikona okna; ikony paczek (bundler Tauri) |
+| `assets/vizrs-256.png`, `icons/` | ikona okna; ikony paczek (bundler Tauri; źródło `icons/icon.svg`, pliki: `npx @tauri-apps/cli@2 icon`) |
 | `tauri.conf.json`, `capabilities/`, `ui/connect.html`, `linux/desktop.hbs` | konfiguracja Tauri i paczek, uprawnienia komendy `ipc`, okno połączenia, wpis menu Linux |
 | `tests/e2e/okno.js`, `tests/e2e/smoke.js` | test w działaniu przez `--probe` (kroki z `vizrs`, gdy jest); test dymny na każdym systemie |
 | `web/editor/` | moduły edytora: `core.js` (DOM, API, stan, geometria grup, ładowanie), `props.js` (panel Właściwości), `timeline.js` (rysowanie osi czasu), `edit.js` (edycja właściwości, kluczy, pól), `tree.js`, `canvas.js` (płótno, prowadnice, przyciąganie), `refs.js` (sceny odniesienia), `handles.js` (uchwyty, wyrównywanie, menu kontekstowe, edycja tekstu, ramka), `dock.js` (powiązania), `keys.js` (oś czasu: mysz, markery, schowek kluczy), `treedrag.js`, `presets.js`, `scenes.js` (górny pasek, paczka, raport), `keyboard.js` (klawiatura, pasek stanu, rozdzielacze), `main.js` (wejście: `init()` modułów po kolei, okno natywne, wysyłka, połączenie); zmienne innego modułu przypisuje się przez `set…()` |

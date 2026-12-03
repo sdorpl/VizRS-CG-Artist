@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **Own app icon:** a motion curve with keyframes ◆ in a selection frame above the stylised **VizRS** wordmark (window and packages), from the suite icon family; 16–24 px – the sign alone. Source: `icons/icon.svg`.
+
 ## 26.12.6 (2026-12-03)
 
 - **Keyframe management on the timeline.** Select all keyframes of the scene with **◆◆** in the timeline header or **Ctrl+A** on the timeline; double-click a row name to select all keyframes of that property (key row) or element (element row), Ctrl adds to the selection; Shift+drag box selection also starts on element rows, Ctrl adds. With several keyframes selected the key bar shows their count, sets the curve for all of them and deletes them; a click without dragging on a key from a larger selection narrows it to that key. **✕◆** deletes all keyframes of the scene after two confirmations (animation presets stay, Ctrl+Z restores). Delete now also removes a box selection without a primary key.
