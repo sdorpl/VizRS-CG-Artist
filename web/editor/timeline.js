@@ -9,13 +9,18 @@ import { fitMotionTiming, outStartOf, pui, renderProps, savePui, syncProps } fro
 import { refresh } from './edit.js';
 import { select } from './tree.js';
 import { seekRefs } from './refs.js';
-import { sortedStops } from './keys.js';
+import { deleteKeysOf, selectKeysOf, sortedStops, valueTarget } from './keys.js';
 import { showReport } from './scenes.js';
 
 // ------------------------------------------------------------ jedna oś czasu (J1): klipy presetów i klucze w jednym widoku
 // Wiersz elementu z klipami ruchu (wejście, efekt tekstu, pętla, wyjście – czasy z motion.js, jak w rendererze), pod nim
 // (▾ / ▸) wiersze kluczy jego właściwości. Elementy bez ruchu i kluczy nie mają wiersza – poza zaznaczonym (dodawanie presetu).
 export const tlFold = new Set();
+// stałe teksty wstawek warunkowych ${…} (ekstraktor przekładów czyta tylko napisy i szablony najwyższego poziomu)
+const PZ = '+ preset', MIXED = '— różne —';
+// linia przyciągnięcia przeciąganego klucza (czas w s albo null) – rysuje ją renderTimeline
+let tlSnap = null;
+export function setTlSnap(v) { tlSnap = v; }
  // elementy ze zwiniętymi kluczami
 const hasMotion = (n) => { const m = n.motion; return !!m && !!(m.in?.type || m.out?.type || (m.textIn?.type && m.textIn.type !== 'none') || (m.textOut?.type && m.textOut.type !== 'none') || (m.loop?.type && m.loop.type !== 'none')); };
 export const keyProps = (n) => Object.keys(n.anim || {}).filter((p) => n.anim[p]?.length);
@@ -39,62 +44,79 @@ export function renderTimeline() {
   walk(scene.nodes, (n) => { if (hasMotion(n) || keyProps(n).length || n.id === selId) nodes.push(n); });
   nodes.sort((a, b) => (a.id === selId) === (b.id === selId) ? 0 : a.id === selId ? -1 : 1);
   let h = html`<div class="tl-in" style="width:${LBL + W}px">`;
-  h = html`${h}${html`<div class="tl-row ruler"><div class="tl-lbl">${nodes.length ? html`<span class="dim">ruch i klucze</span>` : html`<span class="dim">brak animacji – ◆ albo zaznacz element</span>`}</div><div class="tl-area" data-area="ruler" style="width:${W}px">`}`;
+  // teksty podpowiedzi poza wstawkami ${…} szablonu: ekstraktor przekładów (i18n-extract.mjs) czyta tylko szablony najwyższego
+  // poziomu, a nazwy użytkownika (element, marker) są w nich wstawką {…} – wzorzec słownika obejmuje każdą nazwę
+  const rl = nodes.length ? 'ruch i klucze' : 'brak animacji – ◆ albo zaznacz element';
+  h = html`${h}<div class="tl-row ruler"><div class="tl-lbl"><span class="dim">${rl}</span></div><div class="tl-area" data-area="ruler" style="width:${W}px">`;
   const step = pps > 500 ? 0.05 : pps > 160 ? 0.1 : 0.25, lab = pps > 500 ? 0.25 : 0.5;
   for (let i = 0; i * step <= dur + 1e-9 + 2; i++) {
     const s0 = i * step, major = Math.abs(s0 / lab - Math.round(s0 / lab)) < 1e-6;
-    h = html`${h}${html`<div class="tick ${major ? 'maj' : ''}" style="left:${s0 * pps}px">${major ? s0.toFixed(2).replace(/0$/, '') : ''}</div>`}`;
+    h = html`${h}<div class="tick ${major ? 'maj' : ''}" style="left:${s0 * pps}px">${major ? s0.toFixed(2).replace(/0$/, '') : ''}</div>`;
   }
-  (scene.markers || []).forEach((m, i) => { h = html`${h}${html`<div class="mkm" data-mk="${i}" style="left:${m.t * pps}px" title="Marker „${esc(m.name || '')}” ${(+m.t).toFixed(2)}s – klik: skocz, dwuklik: zmień nazwę / usuń">◆<span>${esc(m.name || '')}</span></div>`}`; });
-  scene.stops.forEach((s0, i) => { h = html`${h}${html`<div class="stopm" data-stop="${i}" style="left:${s0 * pps}px" title="Stop ${(+s0).toFixed(2)}s – przeciągnij; dwuklik usuwa">▼</div>`}`; });
-  h = html`${h}${html`<div class="endm" style="left:${dur * pps}px" title="koniec sceny"></div></div></div>`}`;
+  (scene.markers || []).forEach((m, i) => {
+    const name = m.name || '', at = (+m.t).toFixed(2), tip = `Marker „${name}” ${at}s – klik: skocz, dwuklik: zmień nazwę / usuń`;
+    h = html`${h}<div class="mkm" data-mk="${i}" style="left:${m.t * pps}px" title="${tip}">◆<span translate="no">${name}</span></div>`;
+  });
+  scene.stops.forEach((s0, i) => { const at = (+s0).toFixed(2), tip = `Stop ${at}s – przeciągnij; dwuklik usuwa`; h = html`${h}<div class="stopm" data-stop="${i}" style="left:${s0 * pps}px" title="${tip}">▼</div>`; });
+  h = html`${h}<div class="endm" style="left:${dur * pps}px" title="koniec sceny"></div></div></div>`;
   const bar = (id, sec, cls, a, b, label, title, handle = true) => html`<div class="mb ${cls}" data-mb="${id}|${sec}" style="left:${a * pps}px;width:${Math.max(4, (b - a) * pps)}px" title="${esc(title)}">${esc(label)}${handle ? html`<i class="mbh" data-mbh="${id}|${sec}"></i>` : ''}</div>`;
   for (const n of nodes) {
     const m = n.motion || {}, s0 = sh.get(n.id) || 0, tx = n.props?.text, kp = keyProps(n), open = !tlFold.has(n.id);
     const after = m.after && locate(m.after)?.node;
-    h = html`${h}${html`<div class="tl-row seq node ${n.id === selId ? 'sel' : ''}" data-node="${n.id}"><div class="tl-lbl" data-sel="${n.id}" title="${esc(n.name)}${after ? ` – wchodzi po „${after.name}”` : ''} · dwuklik w pasku: dodaj preset">${kp.length ? html`<span class="car" data-fold="${n.id}">${open ? '▾' : '▸'}</span>` : html`<span class="car"></span>`}${TYPES[n.type]?.icon || ''} ${esc(n.name)}${after ? html` <span class="dim">↳ ${esc(after.name)}</span>` : ''}${kp.length && !open ? html` <span class="dim">◆${kp.length}</span>` : ''}</div><div class="tl-area" data-nrow="${n.id}" style="width:${W}px">`}`;
+    const name = n.name, prev = after?.name;
+    const tip = after ? `${name} – wchodzi po „${prev}” · dwuklik w pasku: dodaj preset · dwuklik w nazwie: zaznacz klucze elementu` : `${name} · dwuklik w pasku: dodaj preset · dwuklik w nazwie: zaznacz klucze elementu`;
+    h = html`${h}<div class="tl-row seq node ${n.id === selId ? 'sel' : ''}" data-node="${n.id}"><div class="tl-lbl" data-sel="${n.id}" title="${tip}">${kp.length ? html`<span class="car" data-fold="${n.id}">${open ? '▾' : '▸'}</span>` : html`<span class="car"></span>`}${TYPES[n.type]?.icon || ''} <span translate="no">${name}</span>${after ? html` <span class="dim">↳ <span translate="no">${prev}</span></span>` : ''}${kp.length && !open ? html` <span class="dim">◆${kp.length}</span>` : ''}</div><div class="tl-area" data-nrow="${n.id}" style="width:${W}px">`;
     if (m.loop?.type && m.loop.type !== 'none') {
       const a = MO.inEnd(m, s0, tx), b = Number.isFinite(oS) ? oS : dur;
-      if (b > a) h = html`${h}${bar(n.id, 'loop', 'loop', a, b, 'pętla: ' + (MO.LOOP_LABELS[m.loop.type] || m.loop.type), 'pętla uwagi – gra, gdy grafika stoi (klik: zakładka Ruch)', false)}`;
+      const kind = MO.LOOP_LABELS[m.loop.type] || m.loop.type, label = `pętla: ${kind}`;
+      if (b > a) h = html`${h}${bar(n.id, 'loop', 'loop', a, b, label, 'pętla uwagi – gra, gdy grafika stoi (klik: zakładka Ruch)', false)}`;
     }
     if (m.in?.type) {
       const a = s0 + MO.specDelay(m.in), d = m.in.type === 'none' ? 0 : MO.specDur(m.in);
-      h = html`${h}${bar(n.id, 'in', 'in' + (after ? ' after' : ''), a, a + d, MO.ANIM_LABELS[m.in.type] || m.in.type, `wejście: ${MO.ANIM_LABELS[m.in.type] || m.in.type} · start ${a.toFixed(2)} s · czas ${d.toFixed(2)} s – przeciągnij: opóźnienie, krawędź: czas, w pionie na inny element: „po węźle”; klik: zakładka Ruch; prawy klik: menu`)}`;
+      const kind = MO.ANIM_LABELS[m.in.type] || m.in.type, start = a.toFixed(2), len = d.toFixed(2);
+      const tip = `wejście: ${kind} · start ${start} s · czas ${len} s – przeciągnij: opóźnienie, krawędź: czas, w pionie na inny element: „po węźle”; klik: zakładka Ruch; prawy klik: menu`;
+      h = html`${h}${bar(n.id, 'in', 'in' + (after ? ' after' : ''), a, a + d, kind, tip)}`;
     }
     if (m.textIn?.type && m.textIn.type !== 'none') {
       const a = s0 + MO.specDelay(m.textIn), d = MO.specDur(m.textIn) + MO.textSpread(m.textIn, tx);
-      h = html`${h}${bar(n.id, 'textIn', 'tin', a, a + d, '', `tekst IN: ${MO.textLabel(m.textIn.type)} · ${a.toFixed(2)}–${(a + d).toFixed(2)} s`)}`;
+      const kind = MO.textLabel(m.textIn.type), from = a.toFixed(2), to = (a + d).toFixed(2), tip = `tekst IN: ${kind} · ${from}–${to} s`;
+      h = html`${h}${bar(n.id, 'textIn', 'tin', a, a + d, '', tip)}`;
     }
     if (Number.isFinite(oS)) {
       if (m.out?.type) {
         const a = oS + MO.specDelay(m.out), d = m.out.type === 'none' ? 0 : MO.specDur(m.out);
-        h = html`${h}${bar(n.id, 'out', 'out', a, a + d, MO.ANIM_LABELS[m.out.type] || m.out.type, `wyjście: ${MO.ANIM_LABELS[m.out.type] || m.out.type} · start ${a.toFixed(2)} s (od ostatniego stopu) · czas ${d.toFixed(2)} s`)}`;
+        const kind = MO.ANIM_LABELS[m.out.type] || m.out.type, start = a.toFixed(2), len = d.toFixed(2);
+        const tip = `wyjście: ${kind} · start ${start} s (od ostatniego stopu) · czas ${len} s`;
+        h = html`${h}${bar(n.id, 'out', 'out', a, a + d, kind, tip)}`;
       }
       if (m.textOut?.type && m.textOut.type !== 'none') {
         const a = oS + MO.specDelay(m.textOut), d = MO.specDur(m.textOut) + MO.textSpread(m.textOut, tx);
-        h = html`${h}${bar(n.id, 'textOut', 'tout', a, a + d, '', `tekst OUT: ${MO.textLabel(m.textOut.type)} · ${a.toFixed(2)}–${(a + d).toFixed(2)} s`)}`;
+        const kind = MO.textLabel(m.textOut.type), from = a.toFixed(2), to = (a + d).toFixed(2), tip = `tekst OUT: ${kind} · ${from}–${to} s`;
+        h = html`${h}${bar(n.id, 'textOut', 'tout', a, a + d, '', tip)}`;
       }
     }
-    h = html`${h}${html`</div></div>`}`;
+    h = html`${h}</div></div>`;
     if (!open) continue;
     const pp = kp.length ? presetProps(n) : new Set();
     for (const pr of kp) {
       const tr = n.anim[pr];
-      h = html`${h}${html`<div class="tl-row kr ${n.id === selId ? 'sel' : ''}"><div class="tl-lbl" data-sel="${n.id}" title="${esc(n.name)}.${pr}${pp.has(pr) ? ' – preset ruchu też zmienia tę właściwość (składają się)' : ''}">${esc(PROPS[pr]?.label || pr)}${pp.has(pr) ? html`<span class="pz">+ preset</span>` : ''}</div><div class="tl-area" data-row="${n.id}|${pr}" style="width:${W}px">`}`;
+      const name = n.name, tip = pp.has(pr) ? `${name}.${pr} – preset ruchu też zmienia tę właściwość (składają się) · dwuklik: zaznacz klucze tej właściwości` : `${name}.${pr} · dwuklik: zaznacz klucze tej właściwości`;
+      h = html`${h}<div class="tl-row kr ${n.id === selId ? 'sel' : ''}"><div class="tl-lbl" data-sel="${n.id}" data-kp="${n.id}|${pr}" title="${tip}">${esc(PROPS[pr]?.label || pr)}${pp.has(pr) ? html`<span class="pz">${PZ}</span>` : ''}</div><div class="tl-area" data-row="${n.id}|${pr}" style="width:${W}px">`;
       for (let i = 0; i < tr.length - 1; i++) {
         const a = tr[i], b = tr[i + 1];
-        h = html`${h}${html`<div class="seg ${a.v === b.v || a.e === 'hold' ? 'hold' : ''}" style="left:${a.t * pps}px;width:${(b.t - a.t) * pps}px"></div>`}`;
+        h = html`${h}<div class="seg ${a.v === b.v || a.e === 'hold' ? 'hold' : ''}" style="left:${a.t * pps}px;width:${(b.t - a.t) * pps}px"></div>`;
       }
       tr.forEach((k, i) => {
         const sel = selKeys.some((x) => x.key === k) || (selKey && selKey.node === n && selKey.prop === pr && selKey.key === k);
-        h = html`${h}${html`<div class="kf ${sel ? 'sel' : ''}" data-k="${n.id}|${pr}|${i}" style="left:${k.t * pps}px" title="${k.t.toFixed(2)}s = ${esc(k.v)} (${k.e || 'inout'})"></div>`}`;
+        h = html`${h}<div class="kf ${sel ? 'sel' : ''}" data-k="${n.id}|${pr}|${i}" style="left:${k.t * pps}px" title="${k.t.toFixed(2)}s = ${esc(k.v)} (${k.e || 'inout'})"></div>`;
       });
-      h = html`${h}${html`</div></div>`}`;
+      h = html`${h}</div></div>`;
     }
   }
-  scene.stops.forEach((s0) => { h = html`${h}${html`<div class="stopline" style="left:${LBL + s0 * pps}px"></div>`}`; });
-  h = html`${h}${html`<div class="endline" style="left:${LBL + dur * pps}px"></div>`}`;
-  h = html`${h}${html`<div id="playhead" style="left:${LBL + t * pps}px"></div></div>`}`;
+  scene.stops.forEach((s0) => { h = html`${h}<div class="stopline" style="left:${LBL + s0 * pps}px"></div>`; });
+  h = html`${h}<div class="endline" style="left:${LBL + dur * pps}px"></div>`;
+  if (tlSnap !== null) h = html`${h}<div class="snapline" style="left:${LBL + tlSnap * pps}px"></div>`;
+  h = html`${h}<div id="playhead" style="left:${LBL + t * pps}px"></div></div>`;
   const sl = $('#tl').scrollLeft;
   setHtml($('#tl'), h);
   $('#tl').scrollLeft = sl;
@@ -223,18 +245,30 @@ export function tlMenu(e, nid, sec) {
   let h = '';
   if (sec) {
     const keyable = (sec === 'in' || sec === 'out') && (() => { try { return MO.motionToKeys({ [sec]: n.motion[sec] }, { rest: restOf(n, 0), outStart: Number.isFinite(outStartOf()) ? outStartOf() : 1, shift: 0 }).done.length > 0; } catch { return false; } })();
-    h = html`${h}${html`<div class="h4">${esc(PH_LABEL[sec] || sec)}</div>`}${b('keys:' + sec, 'Rozbij na klucze', !keyable, keyable ? 'Preset → klucze; z istniejącymi kluczami tych właściwości – scalenie' : sec === 'in' || sec === 'out' ? 'Ten typ ruchu nie ma odpowiednika w kluczach (przesłona, obrót, odwrócenie…)' : 'Pętle i efekty tekstu zostają presetami')}${b('tab:' + sec, 'Pokaż w zakładce Ruch')}${b('del:' + sec, 'Usuń ' + (PH_LABEL[sec] || sec))}`;
+    const kind = PH_LABEL[sec] || sec, del = `Usuń ${kind}`;
+    h = html`${h}<div class="h4">${kind}</div>${b('keys:' + sec, 'Rozbij na klucze', !keyable, keyable ? 'Preset → klucze; z istniejącymi kluczami tych właściwości – scalenie' : sec === 'in' || sec === 'out' ? 'Ten typ ruchu nie ma odpowiednika w kluczach (przesłona, obrót, odwrócenie…)' : 'Pętle i efekty tekstu zostają presetami')}${b('tab:' + sec, 'Pokaż w zakładce Ruch')}${b('del:' + sec, del)}`;
   } else {
     const m = n.motion || {}, txt = n.type === 'text' || n.type === 'clock';
-    h = html`${h}${html`<div class="h4">Dodaj ruch</div>`}`;
+    h = html`${h}<div class="h4">Dodaj ruch</div>`;
     for (const k of ['in', 'out', 'textIn', 'textOut', 'loop']) {
       if ((k === 'textIn' || k === 'textOut') && !txt) continue;
       const has = k === 'loop' || k === 'textIn' || k === 'textOut' ? m[k]?.type && m[k].type !== 'none' : !!m[k]?.type;
-      h = html`${h}${b('add:' + k, '＋ ' + PH_LABEL[k], has)}`;
+      h = html`${h}${b('add:' + k, html`＋ <span>${PH_LABEL[k]}</span>`, has)}`; // nazwa fazy osobno – przekład dokładnym kluczem
     }
-    h = html`${h}${html`<hr>`}${b('fromkeys:', 'Zrób preset z kluczy', !MO.MOTION_PROPS.some((pr) => n.anim?.[pr]?.length >= 2), 'Zaznaczone klucze (klik / Shift / ramka) albo wszystkie')}`;
+    h = html`${h}<hr>${b('fromkeys:', 'Zrób preset z kluczy', !MO.MOTION_PROPS.some((pr) => n.anim?.[pr]?.length >= 2), 'Zaznaczone klucze (klik / Shift / ramka) albo wszystkie')}`;
   }
-  const mn = $('#ctxMenu'); setHtml(mn, h); mn.hidden = false;
+  setHtml($('#ctxMenu'), h); placeMenu(e);
+}
+/** Menu wiersza klucza (prawy klik w nazwę albo pas właściwości): zaznacz klucze, usuń klucze właściwości / elementu. */
+export function keyRowMenu(e, nid, prop) {
+  const n = locate(nid)?.node; if (!n?.anim?.[prop]?.length) return;
+  if (selId !== nid) select(nid);
+  const b = (act, label, tip = '', cls = '') => html`<button data-cx="tl:${act}|${nid}" class="${cls}" title="${esc(tip)}"><span>${label}</span></button>`;
+  setHtml($('#ctxMenu'), html`<div class="h4">${esc(PROPS[prop]?.label || prop)}</div>${b('ksel:' + prop, 'Zaznacz klucze', 'Też dwuklik w nazwę wiersza (Ctrl – dołóż do zaznaczenia)')}${b('kdel:' + prop, 'Usuń klucze tej właściwości', 'Ctrl+Z przywraca', 'danger')}${b('kdelall:', 'Usuń klucze elementu', 'Wszystkie klucze elementu – z potwierdzeniem; presety ruchu zostają', 'danger')}`);
+  placeMenu(e);
+}
+function placeMenu(e) {
+  const mn = $('#ctxMenu'); mn.hidden = false;
   const r = mn.getBoundingClientRect();
   mn.style.left = Math.min(e.clientX, innerWidth - r.width - 4) + 'px'; mn.style.top = Math.min(e.clientY, innerHeight - r.height - 4) + 'px';
 }
@@ -248,6 +282,9 @@ export async function tlAction(a) {
   const n = locate(nid)?.node; if (!n) return;
   if (op === 'tab') { showPhase(sec); return; }
   if (op === 'fromkeys') { await seqTool('fromkeys'); return; }
+  if (op === 'ksel') { selectKeysOf(nid, sec); return; }
+  if (op === 'kdel') { await deleteKeysOf(nid, sec); return; }
+  if (op === 'kdelall') { await deleteKeysOf(nid); return; }
   checkpoint();
   if (op === 'add') { (n.motion ||= {})[sec] = structuredClone(PH_DEF[sec]); if (sec === 'out' && !sortedStops().length) toast('Wyjście gra od ostatniego stop pointu – dodaj stop (albo „dopasuj” w zakładce Ruch)'); }
   else if (op === 'del') { delete n.motion?.[sec]; if (n.motion && !Object.keys(n.motion).length) delete n.motion; }
@@ -259,9 +296,21 @@ export async function tlAction(a) {
 export function afterCycle(nid, target) { let cur = target; for (let i = 0; cur && i < 200; i++) { if (cur === nid) return true; cur = locate(cur)?.node?.motion?.after; } return false; }
 export function renderKeyEd() {
   const el = $('#keyed');
-  if (!selKey || !selKey.node.anim?.[selKey.prop]?.includes(selKey.key)) { setSelKey(null); setHtml(el, html`<span class="dim" style="font-size:11px">KLUCZ</span><span class="dim" style="font-size:12px">kliknij klucz (◆) na ścieżce, aby zmienić jego czas, wartość i krzywą · dwuklik na ścieżce = nowy klucz</span>`); return; }
+  const live = selKeys.filter((x) => x.node.anim?.[x.prop]?.includes(x.key));
+  if (live.length !== selKeys.length) setSelKeys(live);
+  if (live.length > 1) { // kilka kluczy: krzywa i przesunięcie wartości dla wszystkich, odwrócenie, usunięcie; czas – oś (mysz, ←/→)
+    const es = new Set(live.map((x) => x.key.e || 'inout')), one = es.size === 1 ? [...es][0] : '', vt = valueTarget(live);
+    setHtml(el, html`<span class="dim cap">klucze</span><b style="font-size:12px">${live.length} zaznaczonych</b>
+      <span class="dim" style="font-size:12px" title="Przeciągnij jeden klucz, aby przesunąć wszystkie (Shift – co 0,05 s, Ctrl – bez przyciągania) · ←/→ – o klatkę, Shift – o 10 klatek · Alt+przeciągnięcie skrajnego klucza – rozciągnij w czasie">w ${new Set(live.map((x) => x.node)).size} el.</span>
+      <select id="kem" title="krzywa wszystkich zaznaczonych kluczy">${one ? '' : html`<option selected value="">${MIXED}</option>`}${EASES.map((e) => html`<option ${one === e ? 'selected' : ''}>${e}</option>`)}</select>
+      <label title="Przesunięcie wartości wszystkich zaznaczonych kluczy">Δ wart.</label><input id="kdv" placeholder="${vt.prop ? '+50 / -10' : '—'}" ${vt.prop ? '' : 'disabled'} title="${vt.prop ? 'Dodaj do wartości wszystkich zaznaczonych kluczy (np. +50, -10) – Enter' : vt.why}">
+      <button class="icon" id="krev" title="Odwróć zaznaczone klucze w czasie (w zakresie zaznaczenia)">⇄</button>
+      <button class="icon danger" id="kdel" title="Usuń zaznaczone klucze (Delete)"><i class="ico del"></i></button>`);
+    return;
+  }
+  if (!selKey || !selKey.node.anim?.[selKey.prop]?.includes(selKey.key)) { setSelKey(null); setHtml(el, html`<span class="dim cap">klucz</span><span class="dim" style="font-size:12px">kliknij klucz (◆) na ścieżce, aby zmienić jego czas, wartość i krzywą · dwuklik na ścieżce = nowy klucz</span>`); return; }
   const k = selKey.key, d = PROPS[selKey.prop];
-  setHtml(el, html`<span class="dim" style="font-size:11px">KLUCZ</span><b style="font-size:12px">${esc(selKey.node.name)}.${esc(d?.label || selKey.prop)}</b>
+  setHtml(el, html`<span class="dim cap">klucz</span><b style="font-size:12px"><span translate="no">${selKey.node.name}</span>.<span>${d?.label || selKey.prop}</span></b>
     <label>t</label><input id="kt" type="number" step="0.01" value="${k.t}">
     <label>wart.</label><input id="kv" ${d?.t === 'num' ? html`type="number" step="any"` : ''} value="${esc(k.v)}">
     <select id="ke" title="krzywa do następnego klucza">${EASES.map((e) => html`<option ${(k.e || 'inout') === e ? 'selected' : ''}>${e}</option>`)}</select>

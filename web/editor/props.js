@@ -16,22 +16,22 @@ import { animPresets } from './presets.js';
 // ------------------------------------------------------------ renderowanie UI
 export function renderAll() { renderSceneSel(); renderTree(); renderProps(); renderTimeline(); }
 export function renderTree() {
-  let h = html`<div class="item ${selId ? '' : 'sel'}" data-id=""><span class="ic"><i class="ico scene"></i></span><b class="grow">${esc(scene.name)}</b><span class="refs1" data-refs1></span><span class="dim off" title="położenie sceny (X, Y)">${+scene.x || +scene.y ? `${+scene.x || 0}, ${+scene.y || 0}` : ''}</span><span class="pill">${esc(scene.layer || 'main')}</span></div>`;
+  let h = html`<div class="item ${selId ? '' : 'sel'}" data-id=""><span class="ic"><i class="ico scene"></i></span><b class="grow" translate="no">${esc(scene.name)}</b><span class="refs1" data-refs1></span><span class="dim off" title="położenie sceny (X, Y)">${+scene.x || +scene.y ? `${+scene.x || 0}, ${+scene.y || 0}` : ''}</span><span class="pill" translate="no">${esc(scene.layer || 'main')}</span></div>`;
   const rec = (nodes, d) => {
     for (const n of nodes) {
       const fl = Object.values(n.fields || {}).filter(Boolean);
       const lk = isLocked(n.id);
-      h = html`${h}${html`<div class="item ${n.id === selId ? 'sel' : selMore.includes(n.id) ? 'sel2' : ''} ${n.hidden ? 'hid' : ''} ${lk ? 'lockd' : ''}" data-id="${n.id}" draggable="${!lk}" style="padding-left:${10 + d * 16}px">
-        <span class="ic">${TYPES[n.type]?.icon || '?'}</span><span class="grow">${esc(n.name || n.type)}</span>
-        ${fl.map((f) => html`<span class="pill fld" title="pole kontrolne">${esc(f)}</span>`)}
+      h = html`${h}<div class="item ${n.id === selId ? 'sel' : selMore.includes(n.id) ? 'sel2' : ''} ${n.hidden ? 'hid' : ''} ${lk ? 'lockd' : ''}" data-id="${n.id}" draggable="${!lk}" style="padding-left:${10 + d * 16}px">
+        <span class="ic">${TYPES[n.type]?.icon || '?'}</span><span class="grow" translate="no">${esc(n.name || n.type)}</span>
+        ${fl.map((f) => html`<span class="pill fld" title="pole kontrolne" translate="no">${esc(f)}</span>`)}
         ${Object.values(n.anim || {}).some((a) => a?.length) ? html`<span class="dim" title="animowany">◆</span>` : ''}
         <span class="lock ${n.locked ? 'on' : ''}" data-lock="${n.id}" title="${n.locked ? 'odblokuj' : lk ? 'zablokowany przez grupę' : 'zablokuj na kanwie'}">${n.locked ? '🔒' : lk ? '·' : '🔓'}</span>
-        <span class="eye" data-eye="${n.id}" title="pokaż/ukryj">${n.hidden ? '○' : '◉'}</span></div>`}`;
+        <span class="eye" data-eye="${n.id}" title="pokaż/ukryj">${n.hidden ? '○' : '◉'}</span></div>`;
       if (n.children) rec(n.children, d + 1);
     }
   };
   rec(scene.nodes, 0);
-  if (!scene.nodes.length) h = html`${h}${html`<div class="empty">Pusta scena.<br>Dodaj kontener: „＋ Dodaj…”</div>`}`;
+  if (!scene.nodes.length) h = html`${h}<div class="empty">Pusta scena.<br>Dodaj kontener: „＋ Dodaj…”</div>`;
   setHtml($('#tree'), h);
   const names = []; walk(scene.nodes, (n) => { if (n.name) names.push(n.name); });
   setHtml($('#nodelist'), names.map((n) => html`<option>${esc(n)}</option>`));
@@ -112,8 +112,15 @@ function propState(n, p) {
   const anim = !!n.anim?.[p]?.length, fld = n.fields?.[p] || '';
   return { mod, anim, fld, used: mod || anim || !!fld };
 }
-const btns = (p, d) => html`${d.anim ? html`<button class="icon kbtn" data-key="${p}" title="Klucz animacji w bieżącym czasie (dodaj/usuń)">◆</button>` : ''}<button class="icon fbtn" data-field="${p}" title="Pole kontrolne (Control Object) – edytowalne w Trio"><i class="ico link"></i></button>`;
-const scrubLbl = (p, d, txt) => html`<label data-scrub="${d.t === 'num' ? p : ''}" title="${esc(d.label || p)} (${p})${d.t === 'num' ? ' – przeciągnij, aby zmienić' : ''} · prawy klik = wartość domyślna">${esc(txt)}</label>`;
+const btns = (p, d) => html`${d.anim ? html`<button class="icon kbtn" data-key="${p}" title="${KEY_TIP}">◆</button>` : ''}<button class="icon fbtn" data-field="${p}" title="Pole kontrolne (Control Object) – edytowalne w Trio"><i class="ico link"></i></button>`;
+// podpowiedź przycisku ◆ – stała (tekst we wstawce warunkowej ${…} nie trafiłby do słownika przekładów)
+const KEY_TIP = 'Klucz animacji w bieżącym czasie (dodaj/usuń)';
+const KJ_TIP = 'Pokaż ścieżkę na osi czasu i zaznacz pierwszy klucz', KJ_NONE = 'Brak kluczy – ◆ przy właściwości w zakładce Właściwości.';
+const scrubLbl = (p, d, txt) => {
+  // dwa pełne wzorce zamiast wstawki z pustym wariantem (wstawka {…} słownika musi mieć co najmniej jeden znak)
+  const label = d.label || p, tip = d.t === 'num' ? `${label} (${p}) – przeciągnij, aby zmienić · prawy klik = wartość domyślna` : `${label} (${p}) · prawy klik = wartość domyślna`;
+  return html`<label data-scrub="${d.t === 'num' ? p : ''}" title="${tip}">${esc(txt)}</label>`;
+};
 export function renderProps() {
   const el = $('#props');
   const n = selNode();
@@ -121,7 +128,7 @@ export function renderProps() {
   if (!n) { $('#propsTitle').textContent = 'Scena'; renderSceneProps(); return; }
   const def = TYPES[n.type];
   const msel = multiSel() ? selAll().map((id) => locate(id)?.node).filter(Boolean) : [];
-  $('#propsTitle').textContent = msel.length > 1 ? `Właściwości – ${msel.length} ${plElem(msel.length)}` : 'Właściwości – ' + def.label;
+  $('#propsTitle').textContent = msel.length > 1 ? `Właściwości – ${msel.length} ${plElem(msel.length)}` : `Właściwości – ${def.label}`;
   for (const b of $$('[data-ptab]')) b.classList.toggle('on', b.dataset.ptab === pui.tab);
   $('#pall').classList.toggle('on', pui.all);
   $('#pall').textContent = pui.all ? 'Wszystko' : 'Podstawowe';
@@ -173,16 +180,16 @@ export function renderProps() {
   }
   if (scenes.length > 1) add('Względem innej sceny', relForm(true));
   for (const [g, body] of groups) {
-    wl = html`${wl}${html`<div class="pgsec ${folded(g) ? 'fold' : ''}" data-sec="${esc(g)}"><button class="pgroup" data-fold="${esc(g)}"><span class="car">▾</span> ${esc(g)}<span class="cnt"></span></button><div class="pgbody">${body}</div></div>`}`;
+    wl = html`${wl}<div class="pgsec ${folded(g) ? 'fold' : ''}" data-sec="${esc(g)}"><button class="pgroup" data-fold="${esc(g)}"><span class="car">▾</span> ${esc(g)}<span class="cnt"></span></button><div class="pgbody">${body}</div></div>`;
   }
-  if (hidden && !pui.all) wl = html`${wl}${html`<div class="pmore"><button data-pall>＋ ${hidden} rzadziej używanych – pokaż wszystkie</button></div>`}`;
-  wl = html`${wl}${html`<div class="pnone dim" hidden>Brak właściwości pasujących do szukanej frazy.</div>`}`;
+  if (hidden && !pui.all) wl = html`${wl}<div class="pmore"><button data-pall>＋ ${hidden} rzadziej używanych – pokaż wszystkie</button></div>`;
+  wl = html`${wl}<div class="pnone dim" hidden>Brak właściwości pasujących do szukanej frazy.</div>`;
 
   function rowOne(p) {
     const d = PROPS[p];
     if (comboOf.get(p)?.kind === 'seg' || comboOf.get(p)?.kind === 'anchor') return rowCombo(comboOf.get(p), [p]);
     return html`<div class="pr ${inert(p) ? 'inert' : ''}" data-prop="${p}" data-q="${esc(p + ' ' + (d.label || ''))}" ${inert(p) ? html`title="Nie działa przy obecnych ustawieniach węzła"` : ''}>
-      ${scrubLbl(p, d, d.label || p)}<div class="pin">${inputFor(p, d)}</div>${d.anim ? html`<button class="icon kbtn" data-key="${p}" title="Klucz animacji w bieżącym czasie (dodaj/usuń)">◆</button>` : html`<span></span>`}
+      ${scrubLbl(p, d, d.label || p)}<div class="pin">${inputFor(p, d)}</div>${d.anim ? html`<button class="icon kbtn" data-key="${p}" title="${KEY_TIP}">◆</button>` : html`<span></span>`}
       <button class="icon fbtn" data-field="${p}" title="Pole kontrolne (Control Object) – edytowalne w Trio"><i class="ico link"></i></button></div>`;
   }
   function rowCombo(c, vis) {
@@ -222,28 +229,28 @@ export function renderProps() {
     const tog = own8.length ? html`<button class="rtog ${open ? 'on' : ''}" data-radx title="${open ? 'Zwiń' : 'Pokaż'} osobne zaokrąglenie każdego rogu i boku">${open ? '▾' : '▸'} osobno${used8 ? ' •' : ''}</button>` : '';
     let h = html`<div class="pmulti prad" data-q="${q}"><div class="pmlbl">${esc(c.label)}</div><div class="rtop">${all}${tog}</div>`;
     if (open) {
-      h = html`${h}${html`<div class="rgrid">${cell('radiusTL')}${cell('radiusT')}${cell('radiusTR')}${cell('radiusL')}<div class="rprev" title="Podgląd rogów (w skali krótszego boku elementu)"><i data-rprev></i></div>${cell('radiusR')}${cell('radiusBL')}${cell('radiusB')}${cell('radiusBR')}</div>
-        <div class="rhint">Puste pole dziedziczy: róg → z boków → „wszystkie”. Dwa boki przy rogu (np. górny i lewy) dają róg eliptyczny.${used8 ? html` <button class="linkb" data-radclr title="Usuń zaokrąglenia rogów i boków – wszystkie rogi jak „wszystkie”">wyczyść rogi i boki</button>` : ''}</div>`}`;
+      h = html`${h}<div class="rgrid">${cell('radiusTL')}${cell('radiusT')}${cell('radiusTR')}${cell('radiusL')}<div class="rprev" title="Podgląd rogów (w skali krótszego boku elementu)"><i data-rprev></i></div>${cell('radiusR')}${cell('radiusBL')}${cell('radiusB')}${cell('radiusBR')}</div>
+        <div class="rhint">Puste pole dziedziczy: róg → z boków → „wszystkie”. Dwa boki przy rogu (np. górny i lewy) dają róg eliptyczny.${used8 ? html` <button class="linkb" data-radclr title="Usuń zaokrąglenia rogów i boków – wszystkie rogi jak „wszystkie”">wyczyść rogi i boki</button>` : ''}</div>`;
     }
-    return html`${h}${html`</div>`}`;
+    return html`${h}</div>`;
   }
 
   let ruch = motionForm(n);
-  ruch = html`${ruch}${html`<div class="pgroup">Presety animacji (klucze)</div>
-  <div class="pr" style="grid-template-columns:1fr auto auto"><select id="apSel"><option value="">— wybierz —</option>${animPresets.map((x) => html`<option value="${esc(x.id)}">${esc(x.name)} (${x.duration}s)</option>`)}</select><button data-ap="apply" title="Wstaw klucze presetu od bieżącego czasu">Zastosuj</button><button data-ap="save" title="Zapisz klucze tego węzła jako preset">＋ zapisz</button></div>
-  <div class="pr" style="grid-template-columns:1fr auto auto auto"><span class="dim" style="font-size:11px">preset = zestaw kluczy (czasy względne)</span><button data-ap="export" title="Pobierz preset do pliku">⇩</button><button data-ap="import" title="Wczytaj preset z pliku">⇧</button><button data-ap="del" class="icon danger" title="Usuń preset"><i class="ico del"></i></button></div>`}`;
+  ruch = html`${ruch}<div class="pgroup">Presety animacji (klucze)</div>
+  <div class="pr" style="grid-template-columns:1fr auto auto"><select id="apSel"><option value="">— wybierz —</option>${animPresets.map((x) => html`<option value="${esc(x.id)}" translate="no">${esc(x.name)} (${x.duration}s)</option>`)}</select><button data-ap="apply" title="Wstaw klucze presetu od bieżącego czasu">Zastosuj</button><button data-ap="save" title="Zapisz klucze tego węzła jako preset">＋ zapisz</button></div>
+  <div class="pr" style="grid-template-columns:1fr auto auto auto"><span class="dim" style="font-size:11px">preset = zestaw kluczy (czasy względne)</span><button data-ap="export" title="Pobierz preset do pliku">⇩</button><button data-ap="import" title="Wczytaj preset z pliku">⇧</button><button data-ap="del" class="icon danger" title="Usuń preset"><i class="ico del"></i></button></div>`;
 
   const vf = variantFields(scene);
   let dane = html`<div class="pgroup">Wariant – widoczność</div>`;
   if (vf.length) {
     const si = n.showIf || {};
-    dane = html`${dane}${html`<div class="pr" style="grid-template-columns:100px 1fr 1fr"><label>widoczny gdy</label>
+    dane = html`${dane}<div class="pr" style="grid-template-columns:100px 1fr 1fr"><label>widoczny gdy</label>
       <select data-si="field"><option value="">— zawsze —</option>${vf.map((f) => html`<option value="${esc(f.id)}" ${si.field === f.id ? 'selected' : ''}>${esc(f.label)}</option>`)}</select>
       <input data-si="value" list="si_vals" value="${esc(si.value || '')}" placeholder="wartość (a,b)" ${si.field ? '' : 'disabled'}>
-      <datalist id="si_vals">${(vf.find((f) => f.id === si.field)?.opts || []).map((o) => html`<option>${esc(o)}</option>`)}</datalist></div>`}`;
-  } else dane = html`${dane}${html`<div class="dim pnote">Zdefiniuj warianty w ustawieniach sceny (kliknij puste tło), aby pokazywać ten węzeł tylko w wybranym wariancie.</div>`}`;
+      <datalist id="si_vals">${(vf.find((f) => f.id === si.field)?.opts || []).map((o) => html`<option>${esc(o)}</option>`)}</datalist></div>`;
+  } else dane = html`${dane}<div class="dim pnote">Zdefiniuj warianty w ustawieniach sceny (kliknij puste tło), aby pokazywać ten węzeł tylko w wybranym wariancie.</div>`;
   const fl = Object.entries(n.fields || {});
-  dane = html`${dane}${html`<div class="pgroup">Pola kontrolne węzła</div>`}${fl.length
+  dane = html`${dane}<div class="pgroup">Pola kontrolne węzła</div>${fl.length
     ? fl.map(([p, f]) => html`<div class="pr" style="grid-template-columns:1fr 1fr 24px"><span>${esc(PROPS[p]?.label || p)}</span><span class="pill fld">${esc(f)}</span><button class="icon fbtn on" data-field="${p}" title="Zmień lub usuń pole kontrolne"><i class="ico link"></i></button></div>`)
     : html`<div class="dim pnote"><i class="ico link"></i> przy właściwości wystawia ją jako pole kontrolne: operator Trio wpisze tu wartość na stronie. <b>[[tekst]]</b> w tekście = wyróżnienie.</div>`}`;
 
@@ -304,44 +311,44 @@ function motionForm(n) {
     const s = m[k] || {}, on = s.type && s.type !== '';
     let r = html`<div class="mo" data-ph="${k}"><label>${label}</label><select data-mo="${k}.type" style="grid-column:2/4"><option value="" ${on ? '' : 'selected'}>— bez presetu —</option>${opt(MO.ANIM_TYPES, on ? s.type : '-', (x) => MO.ANIM_LABELS[x] || x)}</select>`;
     if (on) {
-      r = html`${r}${html`<div class="sub"><label>czas s${numIn(k + '.dur', s.dur, '0.5')}</label><label>opóźnienie s${numIn(k + '.delay', s.delay, '0')}</label>
+      r = html`${r}<div class="sub"><label>czas s${numIn(k + '.dur', s.dur, '0.5')}</label><label>opóźnienie s${numIn(k + '.delay', s.delay, '0')}</label>
         <label>kierunek<select data-mo="${k}.dir" ${MO.DIR_TYPES.has(s.type) ? '' : 'disabled'}>${opt(MO.DIRECTIONS, s.dir || 'left', (x) => MO.DIR_LABELS[x])}</select></label></div>
-        <div class="sub"><label style="grid-column:1/4">krzywa<select data-mo="${k}.ease">${opt(MO.MOTION_EASES, s.ease || 'power2.out')}</select></label></div>`}`;
+        <div class="sub"><label style="grid-column:1/4">krzywa<select data-mo="${k}.ease">${opt(MO.MOTION_EASES, s.ease || 'power2.out')}</select></label></div>`;
     }
-    return html`${r}${html`</div>`}`;
+    return html`${r}</div>`;
   };
   const textPhase = (k, label, list) => {
     const s = m[k] || {}, on = s.type && s.type !== 'none';
     let r = html`<div class="mo" data-ph="${k}"><label>${label}</label><select data-mo="${k}.type" style="grid-column:2/4">${opt(list, s.type || 'none', MO.textLabel)}</select>`;
     if (on) {
-      r = html`${r}${html`<div class="sub"><label>czas s${numIn(k + '.dur', s.dur, '0.5')}</label><label>opóźnienie s${numIn(k + '.delay', s.delay, '0')}</label>
+      r = html`${r}<div class="sub"><label>czas s${numIn(k + '.dur', s.dur, '0.5')}</label><label>opóźnienie s${numIn(k + '.delay', s.delay, '0')}</label>
         <label>odstęp s${numIn(k + '.stagger', s.stagger, 'auto', 0.01)}</label></div>
-        <div class="sub"><label style="grid-column:1/4">kolejność<select data-mo="${k}.from">${opt(MO.STAGGER_FROM, s.from || 'start', (x) => ({ start: 'od początku', end: 'od końca', center: 'od środka', edges: 'od krawędzi' })[x])}</select></label></div>`}`;
+        <div class="sub"><label style="grid-column:1/4">kolejność<select data-mo="${k}.from">${opt(MO.STAGGER_FROM, s.from || 'start', (x) => ({ start: 'od początku', end: 'od końca', center: 'od środka', edges: 'od krawędzi' })[x])}</select></label></div>`;
     }
-    return html`${r}${html`</div>`}`;
+    return html`${r}</div>`;
   };
   const lp = m.loop || {}, lpOn = lp.type && lp.type !== 'none';
   // klucze elementu (◆) – skok do ścieżki na osi czasu; potem fazy presetów w kolejności czasu (jak klipy na osi)
   const kp = keyProps(n);
-  let h = html`${html`<div class="pgroup">Klucze (◆)</div>`}${kp.length
-    ? html`<div class="kj">${kp.map((pr) => html`<button data-kjump="${pr}" title="Pokaż ścieżkę na osi czasu i zaznacz pierwszy klucz">◆ ${esc(PROPS[pr]?.label || pr)} <span class="dim">${n.anim[pr].length}</span></button>`)}</div>`
-    : html`<div class="dim pnote">Brak kluczy – ◆ przy właściwości w zakładce Właściwości.</div>`}`;
+  let h = html`<div class="pgroup">Klucze (◆)</div>${kp.length
+    ? html`<div class="kj">${kp.map((pr) => html`<button data-kjump="${pr}" title="${KJ_TIP}">◆ ${esc(PROPS[pr]?.label || pr)} <span class="dim">${n.anim[pr].length}</span></button>`)}</div>`
+    : html`<div class="dim pnote">${KJ_NONE}</div>`}`;
   const txt = n.type === 'text' || n.type === 'clock';
-  h = html`${h}${html`<div class="pgroup">Ruch – presety (klipy na osi czasu)</div>`}${phase('in', 'wejście')}${txt ? textPhase('textIn', 'tekst IN', MO.TEXT_IN) : ''}`;
-  h = html`${h}${html`<div class="mo" data-ph="loop"><label>pętla</label><select data-mo="loop.type" style="grid-column:2/4">${opt(MO.LOOP_TYPES, lp.type || 'none', (x) => MO.LOOP_LABELS[x])}</select>`}`;
-  if (lpOn) h = html`${h}${html`<div class="sub"><label>okres s${numIn('loop.dur', lp.dur, 'auto')}</label><label>siła${numIn('loop.amp', lp.amp, 'auto', 0.5)}</label>
-    <label>kolor<input data-mo="loop.color" value="${esc(lp.color || '')}" placeholder="auto" ${['glow', 'shine', 'underline-sweep'].includes(lp.type) ? '' : 'disabled'}></label></div>`}`;
-  h = html`${h}${html`</div>`}${phase('out', 'wyjście')}${txt ? textPhase('textOut', 'tekst OUT', MO.TEXT_OUT) : ''}`;
-  if (n.type === 'rect' || n.type === 'ellipse') h = html`${h}${html`<div class="mo"><label title="Stały efekt tła – gra cały czas, także w trakcie wejścia">efekt tła</label><select data-mobg style="grid-column:2/4">${opt(MO.BG_TYPES, m.bg || 'none', (x) => MO.BG_LABELS[x])}</select></div>`}`;
+  h = html`${h}<div class="pgroup">Ruch – presety (klipy na osi czasu)</div>${phase('in', 'wejście')}${txt ? textPhase('textIn', 'tekst IN', MO.TEXT_IN) : ''}`;
+  h = html`${h}<div class="mo" data-ph="loop"><label>pętla</label><select data-mo="loop.type" style="grid-column:2/4">${opt(MO.LOOP_TYPES, lp.type || 'none', (x) => MO.LOOP_LABELS[x])}</select>`;
+  if (lpOn) h = html`${h}<div class="sub"><label>okres s${numIn('loop.dur', lp.dur, 'auto')}</label><label>siła${numIn('loop.amp', lp.amp, 'auto', 0.5)}</label>
+    <label>kolor<input data-mo="loop.color" value="${esc(lp.color || '')}" placeholder="auto" ${['glow', 'shine', 'underline-sweep'].includes(lp.type) ? '' : 'disabled'}></label></div>`;
+  h = html`${h}</div>${phase('out', 'wyjście')}${txt ? textPhase('textOut', 'tekst OUT', MO.TEXT_OUT) : ''}`;
+  if (n.type === 'rect' || n.type === 'ellipse') h = html`${h}<div class="mo"><label title="Stały efekt tła – gra cały czas, także w trakcie wejścia">efekt tła</label><select data-mobg style="grid-column:2/4">${opt(MO.BG_TYPES, m.bg || 'none', (x) => MO.BG_LABELS[x])}</select></div>`;
   const ORG = { '': 'środek', '0,0': 'lewy górny róg', '0.5,0': 'góra', '1,0': 'prawy górny róg', '0,0.5': 'lewa krawędź', '1,0.5': 'prawa krawędź', '0,1': 'lewy dolny róg', '0.5,1': 'dół', '1,1': 'prawy dolny róg' };
   const org = Array.isArray(m.origin) ? m.origin.join(',') : '';
-  h = html`${h}${html`<div class="mo"><label title="Punkt odniesienia skali i obrotu ruchu (presety przesłon, obrotu i odwróceń mają własny)">punkt ruchu</label><select data-moorg style="grid-column:2/4">${Object.entries(ORG).map(([k, v]) => html`<option value="${k}" ${k === org ? 'selected' : ''}>${v}</option>`)}${org && !ORG[org] ? html`<option value="${org}" selected>${org}</option>` : ''}</select></div>`}`;
+  h = html`${h}<div class="mo"><label title="Punkt odniesienia skali i obrotu ruchu (presety przesłon, obrotu i odwróceń mają własny)">punkt ruchu</label><select data-moorg style="grid-column:2/4">${Object.entries(ORG).map(([k, v]) => html`<option value="${k}" ${k === org ? 'selected' : ''}>${v}</option>`)}${org && !ORG[org] ? html`<option value="${org}" selected>${org}</option>` : ''}</select></div>`;
   const others = []; walk(scene.nodes, (x) => { if (x.id !== n.id) others.push(x); });
-  h = html`${h}${html`<div class="mo"><label title="Sekwencja: wejście zaczyna się, gdy skończy się wejście wskazanego węzła">po węźle</label><select data-moafter style="grid-column:2/4"><option value="">— od początku sceny —</option>${others.map((x) => html`<option value="${esc(x.id)}" ${m.after === x.id ? 'selected' : ''}>${esc(x.name || x.id)}</option>`)}</select></div>`}`;
+  h = html`${h}<div class="mo"><label title="Sekwencja: wejście zaczyna się, gdy skończy się wejście wskazanego węzła">po węźle</label><select data-moafter style="grid-column:2/4"><option value="">— od początku sceny —</option>${others.map((x) => html`<option value="${esc(x.id)}" ${m.after === x.id ? 'selected' : ''}>${esc(x.name || x.id)}</option>`)}</select></div>`;
   const hasOut = m.out?.type || (m.textOut?.type && m.textOut.type !== 'none');
   const st = sortedStops();
   if ((m.in?.type || hasOut || lpOn || (m.textIn?.type && m.textIn.type !== 'none')) && (!st.length || (hasOut && scene.duration < st[st.length - 1] + MO.outLen(m, n.props?.text) - 1e-3))) {
-    h = html`${h}${html`<div class="mohint">${!st.length ? 'Brak stop pointu: wyjście (OUT) zagra od ostatniego stopu, a pętla gra, gdy grafika stoi.' : 'Wyjście nie mieści się w długości sceny.'} <button data-mofit title="Stop point po wejściu i długość sceny = stop + wyjście">⟲ Dopasuj stop i długość</button></div>`}`;
+    h = html`${h}<div class="mohint">${!st.length ? 'Brak stop pointu: wyjście (OUT) zagra od ostatniego stopu, a pętla gra, gdy grafika stoi.' : 'Wyjście nie mieści się w długości sceny.'} <button data-mofit title="Stop point po wejściu i długość sceny = stop + wyjście">⟲ Dopasuj stop i długość</button></div>`;
   }
   return h;
 }
@@ -456,35 +463,35 @@ function renderSceneProps() {
   ${relForm(false)}
   <div class="sp"><label>Długość (s)</label><input data-sp="duration" type="number" step="0.1" value="${scene.duration}"></div>
   <div class="sp"><label>Stop pointy</label><div class="chips">${orEmpty(scene.stops.map((s, i) => html`<span class="chip">${(+s).toFixed(2)}s<button data-rmstop="${i}" title="usuń">×</button></span>`), html`<span class="dim">brak – grafika gra do końca</span>`)}</div></div>
-  <div class="sp"><label>Markery</label><div class="chips">${orEmpty((scene.markers || []).map((m, i) => html`<span class="chip mk">${esc(m.name)} ${(+m.t).toFixed(2)}s<button data-mkstop="${i}" title="Utwórz stop point z markera">⏹</button><button data-rmmk="${i}" title="usuń">×</button></span>`), html`<span class="dim">M lub dwuklik na linijce = marker</span>`)}</div></div>
+  <div class="sp"><label>Markery</label><div class="chips">${orEmpty((scene.markers || []).map((m, i) => html`<span class="chip mk"><span translate="no">${esc(m.name)}</span> ${(+m.t).toFixed(2)}s<button data-mkstop="${i}" title="Utwórz stop point z markera">⏹</button><button data-rmmk="${i}" title="usuń">×</button></span>`), html`<span class="dim">M lub dwuklik na linijce = marker</span>`)}</div></div>
   <div class="pgroup">Powiązania (dock) – przesunięcie tej sceny, gdy inna grafika jest na wizji</div>
   ${dockTable()}
   <div style="padding:4px 10px"><button id="dkAdd">＋ Powiązanie</button> <button id="dkRef" ${dockRefTargets() ? '' : 'disabled'} title="${esc(dockRefTargets() ? 'Nowa reguła z celem: ' + dockRefTargets() + ' – od razu w trybie „Ustaw z kanwy”' : 'Wybierz sceny odniesienia z innej warstwy (⧉ na kanwie)')}">＋ Z odniesienia</button> <span class="dim" style="font-size:12px">np. belka unosi się o 90 px, gdy jest ticker (layer:back)</span></div>
   <div class="pgroup">Warianty (pola wyboru, jak Variants/Concepts w Viz)</div>`;
   const vfs = variantFields(scene);
-  h = html`${h}${vfs.length ? html`${html`<table class="ftable"><tr class="dim"><td>pole</td><td>opcje (po przecinku)</td><td>domyślna</td><td></td></tr>`}${vfs.map((f) => html`<tr><td class="mono">${esc(f.id)}</td><td><input data-vopt="${esc(f.id)}" value="${esc(f.opts.join(', '))}"></td><td><select data-vdef="${esc(f.id)}">${f.opts.map((o) => html`<option ${o === f.default ? 'selected' : ''}>${esc(o)}</option>`)}</select></td><td><button class="icon danger" data-vdel="${esc(f.id)}">×</button></td></tr>`)}${html`</table>`}` : ''}`;
-  h = html`${h}${html`<div style="padding:4px 10px"><button id="addVar">＋ Wariant</button> <span class="dim" style="font-size:12px">np. styl = info, pilne</span></div>
-  <div class="pgroup">Pola kontrolne (Control Object)</div>`}`;
+  h = html`${h}${vfs.length ? html`<table class="ftable"><tr class="dim"><td>pole</td><td>opcje (po przecinku)</td><td>domyślna</td><td></td></tr>${vfs.map((f) => html`<tr><td class="mono">${esc(f.id)}</td><td><input data-vopt="${esc(f.id)}" value="${esc(f.opts.join(', '))}"></td><td><select data-vdef="${esc(f.id)}">${f.opts.map((o) => html`<option ${o === f.default ? 'selected' : ''}>${esc(o)}</option>`)}</select></td><td><button class="icon danger" data-vdel="${esc(f.id)}">×</button></td></tr>`)}${html`</table>`}` : ''}`;
+  h = html`${h}<div style="padding:4px 10px"><button id="addVar">＋ Wariant</button> <span class="dim" style="font-size:12px">np. styl = info, pilne</span></div>
+  <div class="pgroup">Pola kontrolne (Control Object)</div>`;
   const pfields = fields.filter((f) => f.nodeType !== 'variant');
   if (pfields.length) {
-    h = html`${h}${html`<table class="ftable"><tr class="dim"><td>pole</td><td>etykieta w Trio</td><td>kontener</td><td></td></tr>`}${pfields.map((f) => {
+    h = html`${h}<table class="ftable"><tr class="dim"><td>pole</td><td>etykieta w Trio</td><td>kontener</td><td></td></tr>${pfields.map((f) => {
         const m = scene.fieldMeta?.[f.id] || {};
         const has = ['maxChars', 'softMax', 'maxLines', 'maxItems', 'cats', 'tab', 'help', 'oneLine', 'upper', 'typo', 'readonly'].some((k) => m[k]) || m.rich === false || m.spell === false;
-        return html`${html`<tr><td class="mono">${esc(f.id)}</td><td><input data-fm="${esc(f.id)}" value="${esc(m.label || '')}" placeholder="${esc(f.id)}"></td><td class="dim">${esc(f.node)}.${esc(f.prop)}</td><td><button class="icon ${has ? 'acc' : ''}" data-frtoggle="${esc(f.id)}" title="Reguły pola (limity znaków, wersaliki, typografia, Tab…)"><i class="ico gear"></i></button></td></tr>`}${openRules.has(f.id) ? html`<tr><td colspan="4">${rulesForm(f)}</td></tr>` : ''}`;
+        return html`<tr><td class="mono">${esc(f.id)}</td><td><input data-fm="${esc(f.id)}" value="${esc(m.label || '')}" placeholder="${esc(f.id)}"></td><td class="dim">${esc(f.node)}.${esc(f.prop)}</td><td><button class="icon ${has ? 'acc' : ''}" data-frtoggle="${esc(f.id)}" title="Reguły pola (limity znaków, wersaliki, typografia, Tab…)"><i class="ico gear"></i></button></td></tr>${openRules.has(f.id) ? html`<tr><td colspan="4">${rulesForm(f)}</td></tr>` : ''}`;
       })}${html`</table>`}`;
-  } else h = html`${h}${html`<div class="dim" style="padding:4px 10px">Brak. Zaznacz kontener i kliknij <i class="ico link"></i> przy właściwości.</div>`}`;
+  } else h = html`${h}<div class="dim" style="padding:4px 10px">Brak. Zaznacz kontener i kliknij <i class="ico link"></i> przy właściwości.</div>`;
   const known = assets.map((a) => a.name), used = PACK.sceneAssets({ ...scene, packAssets: undefined }, known), att = scene.packAssets || [];
   const chip = (n, rm) => html`<span class="chip" title="${PACK.FONT_RE.test(n) ? 'czcionka – na /output ładowana z serwera' : 'grafika'}"><i class="ico ${PACK.FONT_RE.test(n) ? 'font' : 'img'}"></i> ${esc(n)}${known.includes(n) ? '' : html` <b style="color:#e55">brak!</b>`}${rm ? html`<button data-pkrm="${esc(n)}" title="odłącz od paczki">×</button>` : ''}</span>`;
-  h = html`${h}${html`<div class="pgroup">Zasoby paczki (.cgpack) – grafiki i czcionki</div>
+  h = html`${h}<div class="pgroup">Zasoby paczki (.cgpack) – grafiki i czcionki</div>
   <div class="sp"><label>Używane</label><div class="chips">${orEmpty(used.map((n) => chip(n, false)), html`<span class="dim">brak</span>`)}</div></div>
   <div class="sp"><label>Dołączone</label><div class="chips">${orEmpty(att.map((n) => chip(n, true)), html`<span class="dim">np. czcionka używana w znacznikach tekstu albo grafika podmieniana przez operatora</span>`)}</div></div>
-  <div style="padding:4px 10px" class="row"><button id="pkAdd" title="Wgraj plik (grafika, wideo, czcionka TTF/OTF/WOFF) i dołącz do paczki tej sceny">＋ Wgraj i dołącz</button><select id="pkPick" class="grow"><option value="">dołącz z assets…</option>${known.filter((n) => !att.includes(n) && !used.includes(n)).map((n) => html`<option>${esc(n)}</option>`)}</select></div>`}`;
-  h = html`${h}${html`${TRIO ? html`<div style="padding:10px" class="row"><button id="mkPage">＋ Utwórz stronę w Trio</button></div>` : ''}
+  <div style="padding:4px 10px" class="row"><button id="pkAdd" title="Wgraj plik (grafika, wideo, czcionka TTF/OTF/WOFF) i dołącz do paczki tej sceny">＋ Wgraj i dołącz</button><select id="pkPick" class="grow"><option value="">dołącz z assets…</option>${known.filter((n) => !att.includes(n) && !used.includes(n)).map((n) => html`<option>${esc(n)}</option>`)}</select></div>`;
+  h = html`${h}${TRIO ? html`<div style="padding:10px" class="row"><button id="mkPage">＋ Utwórz stronę w Trio</button></div>` : ''}
   <div class="help"><b>Jak to działa (jak w Viz):</b><br>
   • <b>Warstwa</b> – sceny na tej samej warstwie zastępują się (back / main / front lub dowolna nazwa).<br>
   • <b>Stop pointy</b> – TAKE gra animację do pierwszego stopu, CONTINUE do kolejnego, OUT gra od ostatniego stopu do końca i zdejmuje grafikę.<br>
   • Bez stopów: TAKE gra całość i grafika zostaje, OUT ją wycina.<br>
-  • Kliknij puste miejsce na podglądzie, aby wrócić do ustawień sceny.</div>`}`;
+  • Kliknij puste miejsce na podglądzie, aby wrócić do ustawień sceny.</div>`;
   setHtml($('#props'), h);
 }
 export const outStartOf = () => { const st = sortedStops(); const ls = st.length ? st[st.length - 1] : null; return ls !== null && scene.duration > ls + 1e-3 ? ls : Infinity; };

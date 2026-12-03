@@ -29,7 +29,9 @@ export function choose(text, { title = 'VizRS CG Artist', buttons = ['OK', 'Anul
   buttons = buttons.slice(0, 3).map((b) => String(b).slice(0, MAX_BTN));
   if (!shell) {
     if (buttons.length === 1) { alert(text); return Promise.resolve(0); }
-    return Promise.resolve(confirm(`${title}\n\n${text}`) ? 0 : buttons.length - 1);
+    // tytuł i treść tłumaczone osobno (jak w oknie natywnym – lang::tr): sklejonych słownik nie zna
+    const tr = window.VizRSI18n?.tr || ((x) => x);
+    return Promise.resolve(confirm(`${tr(title)}\n\n${tr(text)}`) ? 0 : buttons.length - 1);
   }
   shell.lastDialog = text;
   const id = ++dialogSeq;

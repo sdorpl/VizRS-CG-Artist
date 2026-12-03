@@ -1,7 +1,7 @@
 // Artist – klawiatura, pasek stanu, rozdzielacze paneli.
 
 import { propAt } from '/renderer.js';
-import { $, $$, box, checkpoint, dirty, doRedo, doUndo, isLocked, lastArea, load, locate, player, save, scene, selId, selKey, selMore, selNode, setSceneOffset, setT, t, toast, topSel } from './core.js';
+import { $, $$, box, checkpoint, dirty, doRedo, doUndo, isLocked, lastArea, load, locate, player, save, scene, selId, selKey, selKeys, selMore, selNode, setSceneOffset, setT, t, toast, topSel } from './core.js';
 import { syncProps } from './props.js';
 import { renderTimeline, setTime, updatePlayhead } from './timeline.js';
 import { refresh, setProp } from './edit.js';
@@ -10,7 +10,7 @@ import { drawGuides, resetView, resize, zoom100, zoomSel } from './canvas.js';
 import { measureOn, setMeasureOn, toggleRefs } from './refs.js';
 import { copyNodes, ctxClose, pasteNodes, selectAllNodes, startTextEdit } from './handles.js';
 import { dockEnd, dockPlay, dockPv, updateSel } from './dock.js';
-import { addMarker, copyKeys, deleteSelKey, pasteKeys } from './keys.js';
+import { addMarker, copyKeys, deleteSelKey, nudgeKeys, pasteKeys, selectAllKeys } from './keys.js';
 
 // ------------------------------------------------------------ klawiatura
 // Alt przytrzymany nad kanwą = pomiar odległości (puszczenie albo utrata fokusu okna – koniec)
@@ -75,10 +75,18 @@ export function init() {
       if (open.length) open.forEach((x) => { x.hidden = true; }); else if (selId) select(null);
       return;
     }
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (lastArea === 'timeline' && selKey) deleteSelKey(); else treeOp('del'); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      // na osi czasu Delete usuwa tylko klucze (jak Dope Sheet / Graph Editor) – element nie znika przez pomyłkę
+      e.preventDefault();
+      if (lastArea !== 'timeline') treeOp('del');
+      else if (selKey || selKeys.length) deleteSelKey();
+      else toast('Na osi czasu Delete usuwa zaznaczone klucze – element usuniesz na kanwie albo w drzewie');
+      return;
+    }
     if (e.key === ' ') { e.preventDefault(); if (player.playing) player.playing = false; else $('#pPlay').click(); return; }
     if (mod && e.key.toLowerCase() === 'c' && lastArea === 'timeline') { e.preventDefault(); copyKeys(); return; }
     if (mod && e.key.toLowerCase() === 'v' && lastArea === 'timeline') { e.preventDefault(); pasteKeys(); return; }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'a' && lastArea === 'timeline') { e.preventDefault(); selectAllKeys(); return; }
     if (mod && !e.shiftKey && lastArea !== 'timeline' && lastArea !== 'props') {
       const kk = e.key.toLowerCase();
       if (kk === 'c' && selId) { e.preventDefault(); copyNodes(false); return; }
@@ -95,6 +103,12 @@ export function init() {
     if (e.shiftKey && !mod && e.code === 'Digit3') { e.preventDefault(); zoomSel(); return; }
     if (e.key === 'Home') { setTime(0); return; }
     if (e.key === 'End') { setTime(scene.duration); return; }
+    // oś czasu z zaznaczonymi kluczami: ←/→ przesuwa klucze o klatkę (Shift – 10 klatek; Alt jak w After Effects), ↑/↓ – nic
+    if (lastArea === 'timeline' && !mod && (selKey || selKeys.length) && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
+      e.preventDefault();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') nudgeKeys((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
+      return;
+    }
     const n = selNode();
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (dockPv?.set && arrows[e.key] && lastArea !== 'timeline') {
@@ -114,7 +128,7 @@ export function init() {
       e.preventDefault(); checkpoint();
       const m = e.shiftKey ? 10 : 1, [dx, dy] = arrows[e.key];
       for (const x of ms) { setProp(x, 'x', propAt(x, 'x', t, null) + dx * m); setProp(x, 'y', propAt(x, 'y', t, null) + dy * m); }
-      refresh(); syncProps();
+      refresh(); syncProps(); renderTimeline(); // klucze x / y (także nowe – auto-klucz)
     }
   });
   // w oknie natywnym zamknięcie i ponowne wczytanie pyta okno (systemowe pytanie), nie przeglądarka

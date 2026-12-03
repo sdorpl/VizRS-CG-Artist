@@ -5,7 +5,7 @@ import * as PACK from '/cgpack.js';
 import * as MO from '/motion.js';
 import { PROPS, propAt, walk, listFields, variantFields, parseColor } from '/renderer.js';
 import { promptBox } from '/native.js';
-import { $, api, assetFonts, assets, checkpoint, dirty, loadAssets, multiOthers, num, pendingCP, player, resolveFont, save, scene, selKey, selNode, setDirty, setLastArea, setPendingCP, setSceneOffset, setSelKey, setSelKeys, t, toast } from './core.js';
+import { $, api, assetFonts, assets, autoKey, checkpoint, dirty, loadAssets, multiOthers, num, pendingCP, player, resolveFont, save, scene, selKey, selNode, setDirty, setLastArea, setPendingCP, setSceneOffset, setSelKey, setSelKeys, t, toast } from './core.js';
 import { RAD_UI, WHEN_SRC, applySearch, fitMotionTiming, folded, openRules, pui, renderProps, renderTree, savePui, syncProps } from './props.js';
 import { renderTimeline, setTime, tlFold } from './timeline.js';
 import { resetView } from './canvas.js';
@@ -17,7 +17,11 @@ import { fetchAssetBytes, uploadBytes } from './scenes.js';
 export function setProp(n, p, v) {
   const tr = n.anim?.[p];
   if (tr?.length && PROPS[p]?.anim) setKey(n, p, t, v);
-  else { n.props ||= {}; n.props[p] = v; }
+  else if (autoKey && PROPS[p]?.anim) {
+    // auto-klucz, pierwszy klucz ścieżki: wartość wyjściowa zostaje w props (jak ◆ w panelu – toggleKey)
+    n.props ||= {}; n.props[p] = propAt(n, p, t, null);
+    setKey(n, p, t, v);
+  } else { n.props ||= {}; n.props[p] = v; }
 }
 /** Zmiana z panelu: przy blokadzie proporcji szerokość i wysokość zmieniają się razem. Przy kilku zaznaczonych – wszystkim,
  *  które mają tę właściwość: położenie x / y przesuwa się o tyle samo (układ zostaje), inne właściwości dostają tę samą wartość. */
@@ -63,7 +67,7 @@ export function showSqueeze() {
   const n = selNode(), it = n && player.items.find((i) => i.node === n || i.node.id === n.id);
   if (!it?.sq) { setHtml(el, ''); return; }
   const one = it.sq.length === 1;
-  setHtml(el, html`${it.sq.map((s, i) => html`<span class="${s < 0.7 || it.over ? 'bad' : s < 0.999 ? 'warn' : ''}">${one ? 'ściśnięcie' : 'w' + (i + 1)}: ${Math.round(s * 100)}%</span>`)}${it.over ? html`<span class="bad" title="Tekst wymaga ściśnięcia poniżej granicy (min. ściśnięcie) – wystaje poza ramkę">⚠︎ nie mieści się</span>` : ''}`);
+  setHtml(el, html`${it.sq.map((s, i) => html`<span class="${s < 0.7 || it.over ? 'bad' : s < 0.999 ? 'warn' : ''}">${one ? `ściśnięcie: ${Math.round(s * 100)}%` : `w${i + 1}: ${Math.round(s * 100)}%`}</span>`)}${it.over ? html`<span class="bad" title="Tekst wymaga ściśnięcia poniżej granicy (min. ściśnięcie) – wystaje poza ramkę">⚠︎ nie mieści się</span>` : ''}`);
 }
 function parseVal(p, inp) {
   const d = PROPS[p];

@@ -73,7 +73,7 @@ export function overlapSvg(k) {
         for (const a of mine) for (const o of theirs) {
           const x1 = Math.max(a.r.x1, o.r.x1), y1 = Math.max(a.r.y1, o.r.y1), x2 = Math.min(a.r.x2, o.r.x2), y2 = Math.min(a.r.y2, o.r.y2);
           if (x2 - x1 < 1 || y2 - y1 < 1) continue;
-          h = html`${h}${html`<rect class="over" x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/>`}`;
+          h = html`${h}<rect class="over" x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/>`;
           list.push(`${a.n.name || a.n.type} ↔ ${ref.s.name} › ${o.n.name || o.n.type}`);
         }
       }
@@ -115,7 +115,7 @@ export function measureSvg(k) {
   let h = html`<rect class="measb" x="${S.x1}" y="${S.y1}" width="${S.x2 - S.x1}" height="${S.y2 - S.y1}"/>`;
   const e = 5 * k;
   const up = best.up, dn = best.down, lf = best.left, rt = best.right;
-  h = html`${h}${html`<path class="meas" d="M${mx} ${S.y1}V${up.at}M${mx - e} ${up.at}H${mx + e}M${mx} ${S.y2}V${dn.at}M${mx - e} ${dn.at}H${mx + e}M${S.x1} ${my}H${lf.at}M${lf.at} ${my - e}V${my + e}M${S.x2} ${my}H${rt.at}M${rt.at} ${my - e}V${my + e}"/>`}`;
+  h = html`${h}<path class="meas" d="M${mx} ${S.y1}V${up.at}M${mx - e} ${up.at}H${mx + e}M${mx} ${S.y2}V${dn.at}M${mx - e} ${dn.at}H${mx + e}M${S.x1} ${my}H${lf.at}M${lf.at} ${my - e}V${my + e}M${S.x2} ${my}H${rt.at}M${rt.at} ${my - e}V${my + e}"/>`;
   if (up.d > 0.5) h = html`${h}${tag(mx, (S.y1 + up.at) / 2, up.d)}`;
   if (dn.d > 0.5) h = html`${h}${tag(mx, (S.y2 + dn.at) / 2, dn.d)}`;
   if (lf.d > 0.5) h = html`${h}${tag((S.x1 + lf.at) / 2, my, lf.d)}`;

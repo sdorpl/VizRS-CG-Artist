@@ -283,6 +283,10 @@
   #playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--acc); pointer-events: none; z-index: 5; }
   .kf { position: absolute; top: 5px; width: 11px; height: 11px; margin-left: -5px; background: #c9ced8; transform: rotate(45deg); cursor: ew-resize; border: 1px solid #000; z-index: 2; }
   .kf.sel { background: var(--acc); }
+  .cap { font-size: 11px; text-transform: uppercase; } /* etykiety pasków: w źródle małymi literami (ekstraktor przekładów pomija SŁOWA WERSALIKAMI) */
+  .snapline { position: absolute; top: 0; bottom: 0; border-left: 1px solid #ff3df0; pointer-events: none; z-index: 6; }
+  #autoKey.on { background: var(--red); border-color: var(--red); color: #fff; }
+  #timeP.autokey > header { box-shadow: inset 0 -2px 0 var(--red); }
   .seg { position: absolute; top: 9px; height: 3px; background: #4b5a74; border-radius: 2px; }
   .seg.hold { background: #2f343c; }
   .tl-row.seq { height: 26px; }
@@ -369,12 +373,13 @@
   </section>
   <div class="gutter" id="gL" data-k="l" title="Przeciągnij, aby zmienić szerokość (dwuklik = domyślna)"></div>
 
-  <section class="panel" id="canvasP" data-hint="Kanwa: przeciągnij element · dwuklik = zaznacz grupę nadrzędną · Ctrl / Shift+klik = dodaj do zaznaczenia · uchwyty = rozmiar (Shift – proporcje, Alt – od środka), kółko = obrót (Shift – co 15°) · strzałki = 1 px (Shift = 10 px) · klik w puste miejsce = ustawienia sceny · przeciągnięcie od pustego miejsca = zaznaczanie ramką (Shift / Ctrl – dodaj, Ctrl+Shift – odejmij, Alt – tylko całe w ramce) · S + przeciągnięcie = przesuń całą scenę) · kółko = zoom · środkowy przycisk = przesuwanie widoku · Shift+1 / 2 / 3 = dopasuj / 100% / zaznaczony">
+  <section class="panel" id="canvasP" data-hint="Kanwa: przeciągnij element · dwuklik = zaznacz grupę nadrzędną · Ctrl / Shift+klik = dodaj do zaznaczenia · uchwyty = rozmiar (Shift – proporcje, Alt – od środka), kółko = obrót (Shift – co 15°) · strzałki = 1 px (Shift = 10 px) · klik w puste miejsce = ustawienia sceny · przeciągnięcie od pustego miejsca = zaznaczanie ramką (Shift / Ctrl – dodaj, Ctrl+Shift – odejmij, Alt – tylko całe w ramce) · S + przeciągnięcie = przesuń całą scenę · kółko = zoom · środkowy przycisk = przesuwanie widoku · Shift+1 / 2 / 3 = dopasuj / 100% / zaznaczony">
     <div id="box">
       <div id="bg" class="checker"></div>
-      <div id="refsU" class="refs"></div>
-      <div id="stage"></div>
-      <div id="refsO" class="refs"></div>
+      <!-- grafika (kanwa, sceny odniesienia) to treść: słownik interfejsu jej nie tłumaczy – kanwa rysuje jak antena -->
+      <div id="refsU" class="refs" translate="no"></div>
+      <div id="stage" translate="no"></div>
+      <div id="refsO" class="refs" translate="no"></div>
       <svg id="guides"></svg>
       <div id="selx"></div>
       <div id="sel"><div class="h" data-h="nw"></div><div class="h" data-h="n"></div><div class="h" data-h="ne"></div><div class="h" data-h="e"></div><div class="h" data-h="se"></div><div class="h" data-h="s"></div><div class="h" data-h="sw"></div><div class="h" data-h="w"></div><div class="hr" title="Obrót (Shift – co 15°)"></div></div>
@@ -419,7 +424,7 @@
   </section>
 
   <div class="gutter" id="gT" data-k="t" title="Przeciągnij, aby zmienić wysokość osi czasu (dwuklik = domyślna)"></div>
-  <section class="panel" id="timeP" data-hint="Oś czasu: dwuklik na ścieżce = nowy klucz · ramka = zaznaczenie kluczy · M = marker · Spacja = odtwórz · Home/End = początek/koniec">
+  <section class="panel" id="timeP" data-hint="Oś czasu: dwuklik na ścieżce = nowy klucz · Shift+przeciągnięcie = zaznaczenie kluczy ramką · ←/→ = przesuń zaznaczone klucze o klatkę (Shift – 10) · Alt+przeciągnięcie skrajnego klucza = rozciągnij w czasie · Ctrl przy przeciąganiu = bez przyciągania · Delete = usuń klucze · prawy klik w wiersz = menu · M = marker · Spacja = odtwórz · Home/End = początek/koniec">
     <header class="tb">
       <input id="tc" title="Czas (s)">
       <button class="icon" id="pHome" title="Na początek (Home)">⏮</button>
@@ -428,16 +433,19 @@
       <button id="pOut" title="Od ostatniego stopu do końca">⏏ Out</button>
       <button class="icon" id="pPlay" title="Odtwórz całość (Spacja)">▶</button>
       <button class="icon" id="pStop" title="Pauza">⏸</button>
+      <button class="icon" id="autoKey" title="Auto-klucz: każda zmiana animowalnej właściwości (panel, kanwa, uchwyty, strzałki) tworzy klucz w bieżącym czasie, także pierwszy · czerwony – włączony">⏺</button>
       <span class="sep"></span>
       <button id="addStop" title="Dodaj stop point w bieżącym czasie">＋ Stop</button>
       <label title="Długość sceny (s)">Dł.</label><input id="dur" type="number" step="0.1" min="0.1" style="width:60px" title="Długość sceny (s)">
       <span class="grow"></span>
       <button id="markAdd" class="icon" title="Dodaj marker w bieżącym czasie (M)">▾</button>
+      <button id="keyAll" class="icon" title="Zaznacz wszystkie klucze sceny (Ctrl+A na osi czasu) · ramka: Shift+przeciągnięcie (Ctrl – dołóż) · dwuklik w nazwie wiersza: klucze elementu / właściwości">◆◆</button>
+      <button id="keyDelAll" class="icon danger" title="Usuń wszystkie klucze sceny (dwa potwierdzenia; presety ruchu zostają)">✕◆</button>
       <button id="keyCopy" class="icon" title="Kopiuj zaznaczone klucze (Ctrl+C na osi czasu)">⧉</button>
       <button id="keyPaste" class="icon" title="Wklej klucze w bieżącym czasie na zaznaczony węzeł (Ctrl+V)">⎘</button>
       <input id="zoom" type="range" min="40" max="1200" value="320" style="width:80px" title="Powiększenie osi czasu"><button id="zoomFit" class="icon" title="Dopasuj oś czasu do szerokości">↔</button>
     </header>
-    <div id="seqTools" class="tb"><span class="dim" style="font-size:11px">SEKWENCJA</span>
+    <div id="seqTools" class="tb"><span class="dim cap">sekwencja</span>
       <label title="Odstęp kaskady">krok</label><input id="seqStep" type="number" step="0.05" min="0" value="0.1" style="width:52px">
       <button data-seq="stagger" title="Kaskada: wejścia elementów jedno po drugim co „krok” (wyjścia w odwrotnej kolejności). Dotyczy dzieci zaznaczonej grupy, rodzeństwa zaznaczonego elementu albo całej sceny">⇶ Kaskada</button>
       <button data-seq="chain" title="Po kolei: każdy element wchodzi po zakończeniu wejścia poprzedniego (powiązanie „po węźle”)">↳ Po kolei</button>

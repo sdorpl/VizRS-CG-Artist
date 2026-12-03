@@ -1,11 +1,11 @@
 // Artist – oś czasu: obsługa myszy, markery, zoom, kopiowanie kluczy.
 
 import * as MO from '/motion.js';
-import { PROPS, TYPES, propAt } from '/renderer.js';
-import { promptBox } from '/native.js';
-import { $, $$, LBL, checkpoint, clipKeys, locate, player, pps, scene, selId, selKey, selKeys, selNode, setClipKeys, setLastArea, setPps, setSelId, setSelKey, setSelKeys, setSelMore, t, toast, undo } from './core.js';
+import { PROPS, TYPES, propAt, walk } from '/renderer.js';
+import { confirmBox, promptBox } from '/native.js';
+import { $, $$, FPS, LBL, autoKey, checkpoint, clipKeys, locate, player, pps, scene, selId, selKey, selKeys, selNode, setAutoKey, setClipKeys, setLastArea, setPps, setSelId, setSelKey, setSelKeys, setSelMore, t, toast, undo } from './core.js';
 import { outStartOf, renderProps, renderTree, syncProps } from './props.js';
-import { afterCycle, r2, renderKeyEd, renderTimeline, seqTool, setTime, showPhase, tlFold, tlMenu } from './timeline.js';
+import { afterCycle, keyRowMenu, r2, renderKeyEd, renderTimeline, seqTool, setTime, setTlSnap, showPhase, tlFold, tlMenu } from './timeline.js';
 import { refresh, setKey } from './edit.js';
 import { select } from './tree.js';
 import { resize } from './canvas.js';
@@ -24,6 +24,104 @@ export function deleteSelKey() {
     if (!tr.length) delete x.node.anim[x.prop];
   }
   setSelKey(null); setSelKeys([]); refresh(); renderTimeline(); syncProps(); renderTree();
+}
+// ------------------------------------------------------------ zaznaczanie i usuwanie wielu kluczy
+/** Klucze sceny jako wpisy zaznaczenia; `nid` / `prop` zawężają do elementu i jego właściwości. */
+function allKeys(nid, prop) {
+  const out = [];
+  walk(scene.nodes, (n) => {
+    if (nid && n.id !== nid) return;
+    for (const [p, tr] of Object.entries(n.anim || {})) if (!prop || p === prop) for (const key of tr || []) out.push({ node: n, prop: p, key });
+  });
+  return out;
+}
+/** Zaznacza klucze (`add` – dokłada do zaznaczenia); oś czasu staje się obszarem pracy (Delete, Ctrl+C). */
+export function selectKeys(list, add = false) {
+  if (add) list = [...selKeys, ...list.filter((x) => !selKeys.some((y) => y.key === x.key))];
+  if (!list.length) { toast('Brak kluczy do zaznaczenia', true); return; }
+  setSelKeys(list); setSelKey(list[0]); setLastArea('timeline'); renderTimeline();
+}
+export const selectAllKeys = () => selectKeys(allKeys());
+export const selectKeysOf = (nid, prop, add = false) => selectKeys(allKeys(nid, prop), add);
+/** Usuwa klucze jednej właściwości elementu albo (bez `prop`) wszystkie jego klucze – wtedy po jednym potwierdzeniu. */
+export async function deleteKeysOf(nid, prop) {
+  const n = locate(nid)?.node, list = allKeys(nid, prop);
+  if (!n || !list.length) return;
+  if (!prop && !(await confirmBox(`Wszystkie klucze elementu „${n.name}” (${list.length}) zostaną usunięte. Presety ruchu zostają (Ctrl+Z przywraca).`, { title: 'Usunąć klucze elementu?', ok: 'Usuń' }))) return;
+  if (locate(nid)?.node !== n) return; // scena zmieniona w trakcie pytania
+  checkpoint();
+  if (prop) { delete n.anim[prop]; if (!Object.keys(n.anim).length) delete n.anim; } else delete n.anim;
+  setSelKey(null); setSelKeys([]); refresh(); renderTimeline(); syncProps(); renderTree();
+  toast(`Usunięto ${list.length} kluczy`);
+}
+// ------------------------------------------------------------ zaznaczone klucze: przesunięcie o klatki, odwrócenie, wartość
+/** Zaznaczone klucze, które wciąż są na swoich ścieżkach (zaznaczenie wielu albo jeden klucz). */
+const liveSel = () => (selKeys.length ? selKeys : selKey ? [selKey] : []).filter((x) => x.node.anim?.[x.prop]?.includes(x.key));
+const t3 = (v) => Math.round(v * 1000) / 1000;
+const SNAP_PX = 8; // próg przyciągania kluczy na osi czasu (piksele, czyli 8 / pps s)
+const sortTracks = (list) => new Set(list.map((x) => x.node.anim[x.prop])).forEach((tr) => tr.sort((a, b) => a.t - b.t));
+/** ←/→ na osi czasu (After Effects: Alt+←/→): zaznaczone klucze razem o `frames` klatek, w granicach sceny. */
+export function nudgeKeys(frames) {
+  const list = liveSel(); if (!list.length) return;
+  const ts = list.map((x) => x.key.t), lo = Math.min(...ts), hi = Math.max(...ts);
+  const dt = Math.max(-lo, Math.min(Math.max(0, scene.duration - hi), frames / FPS));
+  if (Math.abs(dt) < 1e-9) return; // już na początku / końcu sceny
+  checkpoint();
+  for (const x of list) x.key.t = t3(x.key.t + dt);
+  sortTracks(list); refresh(); renderTimeline(); syncProps();
+}
+const FLIP = { in: 'out', out: 'in' };
+/** Odwrócenie w czasie (After Effects „Time-Reverse Keyframes”): czasy odbite w zakresie całego zaznaczenia. Krzywa klucza
+ *  dotyczy odcinka do następnego klucza, więc na każdej ścieżce przechodzi na klucz, który po odwróceniu zaczyna ten sam
+ *  odcinek (in ↔ out); ostatni klucz zaznaczenia na ścieżce zachowuje krzywą odcinka wychodzącego poza zaznaczenie. */
+export function reverseKeys() {
+  const list = liveSel(), ts = list.map((x) => x.key.t), lo = Math.min(...ts), hi = Math.max(...ts);
+  if (list.length < 2 || !(hi - lo > 1e-9)) { toast('Odwrócenie w czasie: zaznacz co najmniej dwa klucze w różnych czasach', true); return; }
+  checkpoint();
+  const by = new Map();
+  for (const x of list) { const tr = x.node.anim[x.prop]; if (!by.has(tr)) by.set(tr, []); by.get(tr).push(x.key); }
+  for (const ks of by.values()) {
+    ks.sort((a, b) => a.t - b.t);
+    const es = ks.map((k) => k.e || 'inout');
+    ks.forEach((k, i) => { k.e = i ? FLIP[es[i - 1]] || es[i - 1] : es[ks.length - 1]; });
+  }
+  for (const x of list) x.key.t = t3(lo + hi - x.key.t);
+  sortTracks(list); refresh(); renderTimeline(); syncProps();
+  toast(`Odwrócono w czasie ${list.length} kluczy`);
+}
+/** Wspólna właściwość zaznaczonych kluczy, jeśli jest jedna i liczbowa (przesunięcie wartości); inaczej powód. */
+export function valueTarget(list = liveSel()) {
+  const ps = [...new Set(list.map((x) => x.prop))];
+  if (ps.length > 1) return { why: 'Zaznaczone klucze należą do różnych właściwości – wartość przesuwa się tylko dla kluczy jednej właściwości' };
+  if (PROPS[ps[0]]?.t !== 'num') return { why: 'Właściwość nie jest liczbą – wartość zmienisz w kluczu' };
+  return { prop: ps[0] };
+}
+/** Pole „Δ wart.” panelu kilku kluczy: dodaje d do wartości zaznaczonych kluczy jednej właściwości liczbowej (granice właściwości). */
+export function offsetKeyValues(d) {
+  const list = liveSel(), vt = valueTarget(list);
+  if (!list.length || !Number.isFinite(d) || !d) return;
+  if (!vt.prop) { toast(vt.why, true); return; }
+  const def = PROPS[vt.prop];
+  checkpoint();
+  for (const x of list) {
+    let v = (+x.key.v || 0) + d;
+    if (def.min != null) v = Math.max(def.min, v); if (def.max != null) v = Math.min(def.max, v);
+    x.key.v = t3(v);
+  }
+  refresh(); renderTimeline(); syncProps();
+}
+/** Usuwa wszystkie klucze sceny – po dwóch potwierdzeniach (presety ruchu zostają, Ctrl+Z przywraca). */
+export async function deleteAllKeys() {
+  const list = allKeys();
+  if (!list.length) { toast('Scena nie ma kluczy animacji', true); return; }
+  const nn = new Set(list.map((x) => x.node)).size, name = scene.name;
+  if (!(await confirmBox(`Wszystkie klucze animacji sceny „${name}” – ${list.length} w ${nn} elementach – zostaną usunięte. Presety ruchu (wejście, wyjście, pętla) zostają.`, { title: 'Usunąć wszystkie klucze?', ok: 'Dalej' }))) return;
+  if (!(await confirmBox(`Na pewno usunąć ${list.length} kluczy? Animacja kluczowa sceny zniknie (Ctrl+Z przywraca).`, { title: 'Potwierdź usunięcie wszystkich kluczy', ok: 'Usuń wszystkie' }))) return;
+  if (scene.name !== name) return; // scena zmieniona w trakcie pytań
+  checkpoint();
+  walk(scene.nodes, (n) => { delete n.anim; });
+  setSelKey(null); setSelKeys([]); refresh(); renderTimeline(); syncProps(); renderTree();
+  toast(`Usunięto ${list.length} kluczy`);
 }
 // ------------------------------------------------------------ markery, zoom, kopiuj/wklej klucze
 export async function addMarker(at, name) {
@@ -84,17 +182,24 @@ export function init() {
     checkpoint(); scene.stops.push(+t.toFixed(3)); scene.stops.sort((a, b) => a - b); renderTimeline(); if (!selId) renderProps();
   };
   $('#tl').addEventListener('contextmenu', (e) => {
-    const mb = e.target.closest('.mb[data-mb]'), nrow = e.target.closest('[data-nrow]');
-    if (!mb && !nrow) return;
+    const mb = e.target.closest('.mb[data-mb]'), nrow = e.target.closest('[data-nrow]'), krow = e.target.closest('.tl-area[data-row], .tl-lbl[data-kp]');
+    if (!mb && !nrow && !krow) return;
     e.preventDefault(); setLastArea('timeline');
+    if (krow) { const [nid, pr] = (krow.dataset.row || krow.dataset.kp).split('|'); keyRowMenu(e, nid, pr); return; }
     if (mb) { const [nid, sec] = mb.dataset.mb.split('|'); tlMenu(e, nid, sec); } else tlMenu(e, nrow.dataset.nrow, null);
   });
   $('#seqTools').addEventListener('click', (e) => { const b = e.target.closest('[data-seq]'); if (b) seqTool(b.dataset.seq); });
   $('#tl').addEventListener('mousedown', (e) => {
     setLastArea('timeline');
-    const mb = e.target.closest('.mb[data-mb]');
+    // Kliknięcia osi niżej wołają preventDefault, więc fokus zostałby w polu edytowanym wcześniej (właściwość, czas):
+    // Delete/Backspace „usuwający” klucz kasowałby wtedy znaki tego pola, a jego zatwierdzenie nadpisywało wartość klucza.
+    // Pole zatwierdzamy (blur → change) przed obsługą kliknięcia; jeśli to przerysowało oś, cel bierzemy spod kursora.
+    const ae = document.activeElement;
+    if (ae?.matches?.('input, textarea, select') && !$('#tl').contains(ae)) ae.blur();
+    const tg = e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    const mb = tg.closest('.mb[data-mb]');
     if (mb && mb.classList.contains('loop') && e.button === 0) { e.preventDefault(); const [nid] = mb.dataset.mb.split('|'); if (selId !== nid) select(nid); showPhase('loop'); return; }
-    const fold = e.target.closest('[data-fold]');
+    const fold = tg.closest('[data-fold]');
     if (fold) { e.preventDefault(); const id = fold.dataset.fold; if (tlFold.has(id)) tlFold.delete(id); else tlFold.add(id); renderTimeline(); return; }
     if (e.button === 2) return;
     if (mb && !mb.classList.contains('loop')) {
@@ -102,7 +207,7 @@ export function init() {
       e.preventDefault();
       const [nid, sec] = mb.dataset.mb.split('|');
       const n = locate(nid)?.node; if (!n?.motion?.[sec]) return;
-      const spec = n.motion[sec], resize = !!e.target.closest('.mbh');
+      const spec = n.motion[sec], resize = !!tg.closest('.mbh');
       const d0 = MO.specDelay(spec), u0 = MO.specDur(spec), sx = e.clientX, sy = e.clientY;
       const canAfter = sec === 'in' || sec === 'textIn';
       let moved = false, vert = false, drop = null;
@@ -139,10 +244,19 @@ export function init() {
       addEventListener('mousemove', mv); addEventListener('mouseup', up);
       return;
     }
-    const kf = e.target.closest('.kf');
-    const sm = e.target.closest('.stopm');
-    const lbl = e.target.closest('.tl-lbl[data-sel]');
-    if (lbl) { select(lbl.dataset.sel); return; }
+    const kf = tg.closest('.kf');
+    const sm = tg.closest('.stopm');
+    const lbl = tg.closest('.tl-lbl[data-sel]');
+    if (lbl) {
+      // dwuklik w nazwę (drugie wciśnięcie – pierwsze przerysowuje oś, więc zdarzenie dblclick tu nie dochodzi):
+      // wiersz klucza – wszystkie klucze tej właściwości, wiersz elementu – wszystkie klucze elementu (Ctrl – dołóż)
+      if (e.detail === 2 && e.button === 0) {
+        const add = e.ctrlKey || e.metaKey;
+        if (lbl.dataset.kp) { const [nid, pr] = lbl.dataset.kp.split('|'); selectKeys(allKeys(nid, pr), add); } else selectKeys(allKeys(lbl.dataset.sel), add);
+        return;
+      }
+      select(lbl.dataset.sel); return;
+    }
     if (kf) {
       e.preventDefault();
       const [nid, p, i] = kf.dataset.k.split('|');
@@ -155,19 +269,43 @@ export function init() {
       setSelKey(entry);
       if (selId !== nid) { setSelId(nid); setSelMore([]); renderTree(); renderProps(); }
       renderTimeline();
-      const sx = e.clientX; let moved = false;
-      const starts = selKeys.map((x) => x.key.t);
+      const sx = e.clientX, k0 = key.t; let moved = false, f = 1;
+      const starts = selKeys.map((x) => x.key.t), lo = Math.min(...starts), hi = Math.max(...starts), end = Math.max(scene.duration, hi);
+      // Alt + skrajny klucz zaznaczenia (≥ 2 klucze w różnych czasach): rozciąganie w czasie względem przeciwnego skraju (AE)
+      const anchor = e.altKey && hi - lo > 1e-9 && (k0 === lo || k0 === hi) ? (k0 === hi ? lo : hi) : null;
+      // przyciąganie przeciąganego klucza: głowica, stop pointy, markery, początek i koniec sceny, pozostałe klucze; Ctrl – bez
+      const inSel = new Set(selKeys.map((x) => x.key));
+      const targets = [0, scene.duration, t, ...scene.stops, ...(scene.markers || []).map((m) => +m.t), ...allKeys().filter((x) => !inSel.has(x.key)).map((x) => x.key.t)];
+      const snap = (v, ev) => {
+        if (ev.ctrlKey || ev.metaKey) return null;
+        let best = null;
+        for (const s of targets) if (Math.abs(s - v) <= SNAP_PX / pps && (best === null || Math.abs(s - v) < Math.abs(best - v))) best = s;
+        return best;
+      };
       const mv = (ev) => {
         const dx = ev.clientX - sx; if (!moved && Math.abs(dx) < 3) return;
         if (!moved) { checkpoint(); moved = true; }
-        const minT = Math.min(...starts);
-        let dt = Math.max(-minT, dx / pps);
-        dt = ev.shiftKey ? Math.round(dt * 20) / 20 : Math.round(dt * 100) / 100;
-        selKeys.forEach((x, idx) => { x.key.t = Math.max(0, starts[idx] + dt); });
-        new Set(selKeys.map((x) => x.node.anim[x.prop])).forEach((tr) => tr.sort((a, b) => a.t - b.t));
+        const s = snap(k0 + dx / pps, ev);
+        let dt = s !== null ? s - k0 : ev.shiftKey ? Math.round(dx / pps * 20) / 20 : Math.round(dx / pps * 100) / 100;
+        if (anchor === null) {
+          dt = Math.max(-lo, Math.min(Math.max(0, scene.duration - hi), dt));
+          selKeys.forEach((x, i) => { x.key.t = t3(starts[i] + dt); });
+        } else {
+          let edge = Math.max(0, Math.min(end, k0 + dt));
+          edge = k0 > anchor ? Math.max(anchor + 1 / FPS, edge) : Math.min(anchor - 1 / FPS, edge); // skraj nie mija kotwicy
+          f = (edge - anchor) / (k0 - anchor);
+          selKeys.forEach((x, i) => { x.key.t = t3(anchor + (starts[i] - anchor) * f); });
+        }
+        sortTracks(selKeys);
+        setTlSnap(s !== null && Math.abs(key.t - s) < 1e-6 ? s : null);
         renderTimeline(); refresh(); syncProps();
       };
-      const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (!moved && selKeys.length === 1) setTime(key.t); };
+      const up = () => {
+        removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+        if (moved) { setTlSnap(null); renderTimeline(); if (anchor !== null) toast(`Rozciągnięcie zaznaczenia: ${Math.round(f * 100)} %`); }
+        if (!moved && !e.shiftKey && selKeys.length > 1) { setSelKeys([entry]); renderTimeline(); } // klik bez przesunięcia: tylko ten klucz
+        if (!moved && selKeys.length === 1) setTime(key.t);
+      };
       addEventListener('mousemove', mv); addEventListener('mouseup', up);
       return;
     }
@@ -184,9 +322,9 @@ export function init() {
       addEventListener('mousemove', mv); addEventListener('mouseup', up);
       return;
     }
-    const mk = e.target.closest('.mkm');
+    const mk = tg.closest('.mkm');
     if (mk) { e.preventDefault(); setTime(scene.markers[+mk.dataset.mk].t); return; }
-    if (e.shiftKey && e.target.closest('.tl-area[data-row]')) { // zaznaczanie ramką
+    if (e.shiftKey && tg.closest('.tl-area[data-row], .tl-area[data-nrow]') && !tg.closest('.mb')) { // zaznaczanie ramką (Ctrl – dołóż)
       e.preventDefault();
       const host = $('#tl'), hr = host.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
       const band = document.createElement('div'); band.id = 'band'; host.appendChild(band);
@@ -204,13 +342,14 @@ export function init() {
           const [nid, p, i] = kfEl.dataset.k.split('|');
           const n = locate(nid)?.node; if (n?.anim?.[p]?.[+i]) picked.push({ node: n, prop: p, key: n.anim[p][+i] });
         }
+        if (ev.ctrlKey || ev.metaKey) { if (picked.length) selectKeys(picked, true); return; }
         setSelKeys(picked); setSelKey(picked[0] || null);
         renderTimeline();
       };
       addEventListener('mousemove', mv); addEventListener('mouseup', up);
       return;
     }
-    if (e.target.closest('.tl-area')) {
+    if (tg.closest('.tl-area')) {
       e.preventDefault();
       if (selKey || selKeys.length) { setSelKey(null); setSelKeys([]); renderKeyEd(); $$('.kf.sel').forEach((k) => k.classList.remove('sel')); }
       player.playing = false;
@@ -242,6 +381,8 @@ export function init() {
     setTime(at); renderTimeline();
   });
   $('#keyed').addEventListener('change', (e) => {
+    if (e.target.id === 'kem') { if (!e.target.value) return; checkpoint(); for (const x of selKeys) x.key.e = e.target.value; refresh(); renderTimeline(); return; }
+    if (e.target.id === 'kdv') { const d = parseFloat(String(e.target.value).replace(',', '.')); e.target.value = ''; offsetKeyValues(d); return; }
     if (!selKey) return;
     const k = selKey.key, tr = selKey.node.anim[selKey.prop];
     checkpoint();
@@ -250,7 +391,7 @@ export function init() {
     if (e.target.id === 'ke') k.e = e.target.value;
     refresh(); renderTimeline(); syncProps();
   });
-  $('#keyed').addEventListener('click', (e) => { if (e.target.id === 'kdel') deleteSelKey(); });
+  $('#keyed').addEventListener('click', (e) => { if (e.target.closest('#kdel')) deleteSelKey(); else if (e.target.closest('#krev')) reverseKeys(); }); // klik trafia zwykle w ikonę w przycisku
   $('#markAdd').onclick = () => addMarker(t);
   $('#tl').addEventListener('wheel', (e) => {
     if (!e.ctrlKey && !e.metaKey) return; // bez Ctrl – zwykłe przewijanie
@@ -259,5 +400,10 @@ export function init() {
   }, { passive: false });
   $('#zoomFit').onclick = () => { setZoom(($('#tl').clientWidth - LBL - 90) / Math.max(0.1, scene.duration)); $('#tl').scrollLeft = 0; };
   $('#keyCopy').onclick = copyKeys;
+  $('#keyAll').onclick = selectAllKeys;
+  $('#keyDelAll').onclick = deleteAllKeys;
   $('#keyPaste').onclick = pasteKeys;
+  const syncAuto = () => { $('#autoKey').classList.toggle('on', autoKey); $('#timeP').classList.toggle('autokey', autoKey); };
+  $('#autoKey').onclick = () => { setAutoKey(!autoKey); syncAuto(); toast(autoKey ? 'Auto-klucz włączony: zmiana właściwości tworzy klucz w bieżącym czasie' : 'Auto-klucz wyłączony'); };
+  syncAuto();
 }

@@ -293,7 +293,7 @@ function ctxMenu(e, row) {
   if (hit && k) {
     const P = n && locate(n.id)?.parent;
     h = html`${h}${b('dup', 'Duplikuj', 'Ctrl+D')}${b('copy', 'Kopiuj', 'Ctrl+C')}${b('cut', 'Wytnij', 'Ctrl+X')}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('del', 'Usuń', 'Del')}${html`<hr>`}${b('group', 'Grupuj', 'Ctrl+G', k < 2)}${b('ungroup', 'Rozgrupuj', 'Ctrl+Shift+G', !(k === 1 && n?.type === 'group'))}${html`<hr>`}${html`<div class="h4">Kolejność</div>`}${b('front', 'Na wierzch')}${b('zup', 'Wyżej')}${b('zdown', 'Niżej')}${b('back', 'Na spód')}${html`<hr>`}${html`<div class="h4">Wyrównaj (pasek: względem)</div>`}${b('al:l', 'Lewe krawędzie')}${b('al:cx', 'Środki w poziomie')}${b('al:r', 'Prawe krawędzie')}${b('al:t', 'Górne krawędzie')}${b('al:cy', 'Środki w pionie')}${b('al:b', 'Dolne krawędzie')}${html`<hr>`}${b('lock', 'Zablokuj / odblokuj')}${b('hide', 'Ukryj / pokaż')}${b('parent', P ? `Zaznacz grupę „${nm(P.id)}”` : 'Zaznacz grupę nadrzędną', 'dwuklik', !P)}${row === undefined ? b('tree', 'Pokaż w drzewie') : ''}`;
-    if (under.length > 1) h = html`${h}${html`<hr><div class="h4">Zaznacz pod kursorem</div>`}${under.map((id) => b('pick:' + id, (id === selId ? '● ' : '') + nm(id)))}`;
+    if (under.length > 1) h = html`${h}<hr><div class="h4">Zaznacz pod kursorem</div>${under.map((id) => b('pick:' + id, (id === selId ? '● ' : '') + nm(id)))}`;
   } else {
     h = html`${h}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('all', 'Zaznacz wszystko', 'Ctrl+A', !scene.nodes.length)}${html`<hr>`}${b('guides', cv.show ? 'Ukryj prowadnice' : 'Pokaż prowadnice')}${b('refs', rf.on ? 'Ukryj sceny odniesienia' : 'Pokaż sceny odniesienia', 'Shift+R')}${b('fit', 'Dopasuj widok', 'Shift+1')}${html`<hr>`}${b('scene', 'Ustawienia sceny')}`;
   }

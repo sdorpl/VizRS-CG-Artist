@@ -101,18 +101,18 @@ export function drawGuides() {
       let d = '';
       for (let x = cv.gridStep; x < W; x += cv.gridStep) d += `M${x} 0V${H}`;
       for (let y = cv.gridStep; y < H; y += cv.gridStep) d += `M0 ${y}H${W}`;
-      h = html`${h}${html`<path class="g" d="${d}" stroke="rgba(255,255,255,.14)"/>`}`;
+      h = html`${h}<path class="g" d="${d}" stroke="rgba(255,255,255,.14)"/>`;
     }
-    if (cv.thirds) h = html`${h}${html`<path class="g" d="M${W / 3} 0V${H}M${2 * W / 3} 0V${H}M0 ${H / 3}H${W}M0 ${2 * H / 3}H${W}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 4"/>`}`;
+    if (cv.thirds) h = html`${h}<path class="g" d="M${W / 3} 0V${H}M${2 * W / 3} 0V${H}M0 ${H / 3}H${W}M0 ${2 * H / 3}H${W}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 4"/>`;
     if (cv.center) {
       const c = 30 * k;
-      h = html`${h}${html`<path class="g" d="M${W / 2} 0V${H}M0 ${H / 2}H${W}" stroke="rgba(255,255,255,.18)"/><path class="g" d="M${W / 2 - c} ${H / 2}H${W / 2 + c}M${W / 2} ${H / 2 - c}V${H / 2 + c}" stroke="#fff"/>`}`;
+      h = html`${h}<path class="g" d="M${W / 2} 0V${H}M0 ${H / 2}H${W}" stroke="rgba(255,255,255,.18)"/><path class="g" d="M${W / 2 - c} ${H / 2}H${W / 2 + c}M${W / 2} ${H / 2 - c}V${H / 2 + c}" stroke="#fff"/>`;
     }
     let li = 0; // etykiety na przemian: lewy górny / prawy dolny róg ramki, żeby bliskie ramki się nie zasłaniały
     for (const g of GUIDES) {
       if (!cv.g[g.k]) continue;
       const [x, y, w, hh] = g.r(W, H), alt = li++ % 2;
-      h = html`${h}${html`<rect class="g" x="${x}" y="${y}" width="${w}" height="${hh}" stroke="${g.c}" ${g.dash ? html`stroke-dasharray="6 4"` : ''} opacity=".9"/>`}`;
+      h = html`${h}<rect class="g" x="${x}" y="${y}" width="${w}" height="${hh}" stroke="${g.c}" ${g.dash ? html`stroke-dasharray="6 4"` : ''} opacity=".9"/>`;
       h = html`${h}${alt
         ? html`<text x="${x + w - 4 * k}" y="${y + hh - 4 * k}" text-anchor="end" font-size="${10 * k}" fill="${g.c}" opacity=".85">${esc(g.label)}</text>`
         : html`<text x="${x + 4 * k}" y="${y + 12 * k}" font-size="${10 * k}" fill="${g.c}" opacity=".85">${esc(g.label)}</text>`}`;

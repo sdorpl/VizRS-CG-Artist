@@ -25,8 +25,9 @@ export async function api(method, url, body) {
 let toastT;
 export function toast(msg, err) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-  el.textContent = msg; el.classList.toggle('err', !!err); el.style.opacity = 1;
-  clearTimeout(toastT); toastT = setTimeout(() => (el.style.opacity = 0), 2600);
+  el.textContent = msg; el.classList.toggle('err', !!err); el.style.opacity = 1; el.style.pointerEvents = '';
+  // wygaszony komunikat zostaje w DOM nad osią czasu – nie może przechwytywać kliknięć (klucze, ramka zaznaczenia)
+  clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; el.style.pointerEvents = 'none'; }, 2600);
 }
 // ------------------------------------------------------------ stan
 export let scenes = [], scene = null, selId = null, selMore = [], t = 0, player = null, dirty = false;
@@ -43,6 +44,13 @@ export function setPps(v) { pps = v; }
 export function setScale(v) { scale = v; }
 export function setLastArea(v) { lastArea = v; }
 export function setPendingCP(v) { pendingCP = v; }
+// auto-klucz (jak Blender / After Effects): każda zmiana animowalnej właściwości tworzy klucz w bieżącym czasie;
+// stan okna (localStorage), nie sceny – domyślnie wyłączony
+export let autoKey = (() => { try { return localStorage.getItem('vizrs.autoKey') === '1'; } catch { return false; } })();
+export function setAutoKey(v) { autoKey = !!v; try { localStorage.setItem('vizrs.autoKey', autoKey ? '1' : '0'); } catch { /* brak localStorage */ } }
+/** Klatkaż kroku kluczy (strzałki na osi czasu): scena nie zapisuje fps – kanał nadaje 25 kl./s (`/output?fps=25`,
+ *  `vizrs-render --fps 25` domyślnie w CG System), więc klatka = 0,04 s. */
+export const FPS = 25;
 export const LBL = 190;
 export const stage = $('#stage'), box = $('#box');
 export function setDirty(d) { dirty = d; $('#bSave').classList.toggle('dirty', d); native.sync(); }
@@ -204,7 +212,7 @@ export async function load() {
   if (s) openScene(s); else newScene('Nowa scena');
 }
 export function renderSceneSel() {
-  setHtml($('#sceneSel'), scenes.map((s) => html`<option value="${s.id}" ${scene && s.id === scene.id ? 'selected' : ''}>${s.name}  ·  ${s.layer || 'main'}</option>`));
+  setHtml($('#sceneSel'), scenes.map((s) => html`<option value="${s.id}" ${scene && s.id === scene.id ? 'selected' : ''} translate="no">${s.name}  ·  ${s.layer || 'main'}</option>`));
 }
 let who = '';
 let lockedScene = null, lockedByOther = null;
