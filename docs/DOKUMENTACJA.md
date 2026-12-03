@@ -104,7 +104,7 @@ Menu trzyma się konwencji systemu:
 - **Windows:** mnemoniki (Alt+P – Plik, Alt+E – Edycja, Alt+W – Widok, Alt+S – Scena, Alt+C – Pomoc); skróty strony w kolumnie skrótów menu (etykieta z tabulatorem, jak w Win32), ciemne menu i pasek tytułu.
 - **macOS:** pierwsze podmenu to menu aplikacji **VizRS CG Artist** (O programie VizRS CG Artist, Usługi, Ukryj, Ukryj pozostałe, Pokaż wszystkie, Zakończ VizRS CG Artist ⌘Q – własna pozycja, więc niezapisane sceny dostają pytanie); Edycja ma też Wytnij, Kopiuj, Wklej, Zaznacz wszystko; menu **Okno** (Minimalizuj, Powiększ, Pełny ekran ⌃⌘F, Wszystkie na wierzch) jest menu okien systemu, Pomoc – menu pomocy (z wyszukiwaniem). Skróty strony pokazane symbolami (⌘S, ⇧1, ⌫). Zakończ i Pełny ekran F11 nie występują w Pliku/Widoku.
 - **Linux:** mnemoniki jak na Windows, skróty strony w nawiasie, ciemny wariant motywu GTK.
-- **O programie:** systemowe okno „O programie” (macOS – panel z ikoną, Linux – GtkAboutDialog, Windows – okno komunikatu): wersja, wersja modułów CG System, katalog danych, odnośnik do wydań.
+- **O programie:** systemowe okno „O programie” (macOS – panel z ikoną, Linux – GtkAboutDialog, Windows – okno komunikatu): wersja, wersja modułów CG System, katalog danych, © VizRS, licencja MIT ze składnikami zewnętrznymi (`THIRD-PARTY.md`), odnośnik do wydań – treść jak w pozostałych aplikacjach pakietu (sdorpl/VizRS `ZASADY.md` Z14).
 
 ### Drzewo sceny i kanwa (skróty strony)
 

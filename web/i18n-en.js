@@ -52,6 +52,7 @@ VizRSI18n.add('en', {
   "&Plik": "&File",
   "&Scena": "&Scene",
   "&Widok": "&View",
+  "© VizRS · licencja MIT, składniki zewnętrzne: THIRD-PARTY.md": "© VizRS · MIT license, third-party components: THIRD-PARTY.md",
   "↔ środki": "↔ centers",
   "↕ środki": "↕ centers",
   "↖ róg": "↖ corner",

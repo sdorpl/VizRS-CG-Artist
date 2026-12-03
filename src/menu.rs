@@ -119,8 +119,9 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let about_meta = AboutMetadata {
         name: Some("VizRS CG Artist".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
+        // treść jak w pozostałych aplikacjach pakietu (sdorpl/VizRS ZASADY.md Z14)
         comments: Some(format!(
-            "{}\n{}\n{}",
+            "{}\n{}\n{}\n\n{}",
             lang::t("Edytor grafik i animacji VizRS"),
             lang::tf(
                 "Moduły rysowania: VizRS CG System {v}",
@@ -129,9 +130,11 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             lang::tf(
                 "Dane: {d}",
                 &[("d", &state(app).data.display().to_string())]
-            )
+            ),
+            lang::t("© VizRS · licencja MIT, składniki zewnętrzne: THIRD-PARTY.md")
         )),
-        copyright: Some("VizRS".into()),
+        copyright: Some("© VizRS".into()),
+        license: Some("MIT".into()),
         website: Some(RELEASES.into()),
         website_label: Some(lang::t("Wydania na GitHubie")),
         icon: app.default_window_icon().cloned(),
