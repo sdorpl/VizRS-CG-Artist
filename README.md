@@ -1,46 +1,46 @@
-**Polski** · [English](README.en.md)
+**English** · [Polski](README.pl.md)
 
 # VizRS CG Artist
 
-Samodzielny edytor grafik i animacji pakietu VizRS – projektowanie scen dla [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System)
-(lekki odpowiednik Viz Artist dla grafiki telewizyjnej na żywo w OBS). Linux, Windows, macOS (**Tauri 2**: Linux – WebKitGTK 4.1 przez wry, Windows – WebView2, macOS – WKWebView).
-Trio (wydawanie na antenę) i wyjście dla OBS należą do VizRS CG System – Artist ich nie dostarcza.
+Standalone graphics and animation editor for the VizRS suite – scene design for [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System)
+(a lightweight Viz Artist equivalent for live TV graphics in OBS). Linux, Windows, macOS (**Tauri 2**: Linux – WebKitGTK 4.1 via wry, Windows – WebView2, macOS – WKWebView).
+Trio (taking graphics to air) and the output for OBS belong to VizRS CG System – Artist does not provide them.
 
-- Działa **bez serwera**: sceny, zasoby i presety animacji w katalogu użytkownika (`show.json`, `assets/` – ten sam
-  format co serwer `vizrs`). Na życzenie łączy się z serwerem `vizrs` (lokalnym albo na VPS).
-- Kanwa rysuje tym samym kodem co antena (moduły z VizRS CG System), plus to, czego przeglądarka nie daje:
-  menu, systemowe „Zapisz jako”, pytanie o zapis przy zamykaniu, kopia robocza po awarii, niezależne okna (kilka lokalnie, inne na serwerach),
-  skojarzenia `.cgpack` (i odczyt dawnych `.vizrs.json`), przeciąganie plików, pisownia polska.
-- Edycja jak w programach graficznych: zaznaczanie ramką, edycja wielu elementów naraz, uchwyty rozmiaru i obrotu, wyrównywanie i rozmieszczanie, menu kontekstowe, edycja tekstu na kanwie, sceny odniesienia i powiązania z podglądu; presety ruchu i klucze na jednej osi czasu – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty).
+- Works **without a server**: scenes, assets, and animation presets are stored in the user directory (`show.json`, `assets/` – the same
+  format as the `vizrs` server). Optionally connects to a `vizrs` server (local or on a VPS).
+- The canvas renders with the same code as on air (modules from VizRS CG System), plus what a browser cannot provide:
+  menus, system "Save As", save prompt on close, crash recovery draft copy, independent windows (several local, others on servers),
+  `.cgpack` file associations (and reading legacy `.vizrs.json`), drag-and-drop files, Polish spell-check.
+- Graphic-editor-style editing: marquee selection, multi-element editing, resize and rotation handles, alignment and distribution, context menu, on-canvas text editing, reference scenes and links from preview; animation presets and keyframes on a single timeline – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty) (in Polish).
 
-## Pakiet VizRS
+## VizRS Suite
 
-VizRS CG Artist to jedna z trzech aplikacji pakietu VizRS, które mają być ze sobą **zawsze zgodne**: [VizRS CG System](../VizRS%20CG%20System) (silnik grafiki, Trio, `/output`), [VizRS CG Playout](../VizRS%20CG%20Playout) (grafika i sloty na żywo na kanałach ErsatzTV oraz panel kanału nad ErsatzTV legacy – dawny VizRS Live) i **VizRS CG Artist** (to repo; edytor grafik i animacji). Styki i zasady zgodności: [DOKUMENTACJA §1](docs/DOKUMENTACJA.md#pakiet-vizrs--zgodność-aplikacji).
+VizRS CG Artist is one of three applications in the VizRS suite that are **always kept compatible** with each other: [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System) (graphics engine, Trio, `/output`), [VizRS CG Playout](https://github.com/sdorpl/VizRS-CG-Playout) (graphics and live slots on ErsatzTV channels and the channel panel over legacy ErsatzTV – formerly VizRS Live), and **VizRS CG Artist** (this repo; graphics and animation editor). Interfaces and compatibility rules: [DOKUMENTACJA §1](docs/DOKUMENTACJA.md#pakiet-vizrs--zgodność-aplikacji).
 
-## Uruchomienie
+## Running
 
 ```bash
 cargo build --release                      # Linux: libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev
-npx @tauri-apps/cli@2 build               # paczki: .deb, .rpm, AppImage, .msi, .exe, .dmg
-./target/release/vizrs-cg-artist           # praca lokalna, bez serwera
-./target/release/vizrs-cg-artist connect   # najpierw wybór serwera
-./target/release/vizrs-cg-artist --connect https://cg.example.pl --token …   # serwer zdalny
-./target/release/vizrs-cg-artist paczka.cgpack                               # import paczki
+npx @tauri-apps/cli@2 build               # packages: .deb, .rpm, AppImage, .msi, .exe, .dmg
+./target/release/vizrs-cg-artist           # local work, without a server
+./target/release/vizrs-cg-artist connect   # select server first
+./target/release/vizrs-cg-artist --connect https://cg.example.pl --token …   # remote server
+./target/release/vizrs-cg-artist paczka.cgpack                               # package import
 ```
 
-Wszystkie opcje: `vizrs-cg-artist --help` i [DOKUMENTACJA §3](docs/DOKUMENTACJA.md#3-uruchamianie-i-opcje).
+All options: `vizrs-cg-artist --help` and [DOKUMENTACJA §3](docs/DOKUMENTACJA.md#3-uruchamianie-i-opcje).
 
-## Dokumentacja
+## Documentation
 
-| Dokument | Dla kogo |
+| Document | Audience |
 |---|---|
-| [Pełna dokumentacja](docs/DOKUMENTACJA.md) | wszyscy – architektura, opcje, menu, most, pliki użytkownika, budowa |
-| [Historia zmian](CHANGELOG.md) | wszyscy |
-| [Spis wszystkich dokumentów](docs/README.md) | w tym stan prac i znane braki |
-| Model sceny, rysowanie, serwer i Trio | repo [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System) (`docs/DOKUMENTACJA.md`) |
+| [Full documentation](docs/DOKUMENTACJA.md) | everyone – architecture, options, menus, bridge, user files, build |
+| [Changelog](CHANGELOG.md) (in Polish) | everyone |
+| [List of all documents](docs/README.md) (in Polish) | including work status and known gaps |
+| Scene model, rendering, server, and Trio | [VizRS CG System](https://github.com/sdorpl/VizRS-CG-System) repo (`docs/DOKUMENTACJA.md`, in Polish) |
 
-Programiści i agenci: [CLAUDE.md](CLAUDE.md) / [GEMINI.md](GEMINI.md) (zasady, struktura, testy, commity).
+Developers and agents: [CLAUDE.md](CLAUDE.md) (in Polish) / [GEMINI.md](GEMINI.md) (in Polish) (rules, structure, tests, commits).
 
-## Licencja
+## License
 
-MIT – [LICENSE](LICENSE). Składniki zewnętrzne (fonty, biblioteki, obrazy): [THIRD-PARTY.md](THIRD-PARTY.md). Opis całego pakietu VizRS: [sdorpl/VizRS](https://github.com/sdorpl/VizRS).
+MIT – [LICENSE](LICENSE). Third-party components (fonts, libraries, images): [THIRD-PARTY.md](THIRD-PARTY.md). Overview of the entire VizRS suite: [sdorpl/VizRS](https://github.com/sdorpl/VizRS).

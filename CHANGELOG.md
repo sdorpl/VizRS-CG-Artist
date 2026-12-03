@@ -1,6 +1,11 @@
-# VizRS CG Artist – historia zmian
+# VizRS CG Artist – changelog
 
-## Niewydane
+Entries up to 26.12.4 are in Polish.
+
+## Unreleased
+
+- **English is the default documentation language.** `README.md` is the English source and `README.pl.md` its Polish translation. Commits and this changelog are in English from now on; developer documentation stays in Polish.
+- **Suite rules:** `tools/check-en.sh` replaced by the language-neutral `tools/check-translations.sh`; `tools/check-docs.sh` expects a `## Unreleased` section.
 
 ## 26.12.4 – 2026-12-02
 
