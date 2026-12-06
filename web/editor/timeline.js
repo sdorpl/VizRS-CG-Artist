@@ -1,6 +1,7 @@
 // Artist – oś czasu: klipy presetów i klucze (rysowanie).
 
 import { html, setHtml } from '/dom.js';
+import { openMenu } from '/menu.js';
 import * as MO from '/motion.js';
 import { PROPS, TYPES, EASES, trackValue, walk } from '/renderer.js';
 import { confirmBox } from '/native.js';
@@ -267,11 +268,7 @@ export function keyRowMenu(e, nid, prop) {
   setHtml($('#ctxMenu'), html`<div class="h">${esc(PROPS[prop]?.label || prop)}</div>${b('ksel:' + prop, 'Zaznacz klucze', 'Też dwuklik w nazwę wiersza (Ctrl – dołóż do zaznaczenia)')}${b('kdel:' + prop, 'Usuń klucze tej właściwości', 'Ctrl+Z przywraca', 'danger')}${b('kdelall:', 'Usuń klucze elementu', 'Wszystkie klucze elementu – z potwierdzeniem; presety ruchu zostają', 'danger')}`);
   placeMenu(e);
 }
-function placeMenu(e) {
-  const mn = $('#ctxMenu'); mn.hidden = false;
-  const r = mn.getBoundingClientRect();
-  mn.style.left = Math.min(e.clientX, innerWidth - r.width - 4) + 'px'; mn.style.top = Math.min(e.clientY, innerHeight - r.height - 4) + 'px';
-}
+const placeMenu = (e) => openMenu($('#ctxMenu'), e.clientX, e.clientY);
 export function showPhase(sec) {
   pui.tab = 'ruch'; savePui(); renderProps();
   const el = $(`#props .mo[data-ph="${sec}"]`);

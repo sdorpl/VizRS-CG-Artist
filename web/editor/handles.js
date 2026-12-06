@@ -1,6 +1,7 @@
 // Artist – uchwyty, wyrównywanie, menu kontekstowe kanwy i schowek, edycja tekstu na kanwie, zaznaczanie ramką.
 
 import { html, setHtml } from '/dom.js';
+import { closeMenu, openMenu } from '/menu.js';
 import { TYPES, propAt, walk } from '/renderer.js';
 import { $, $$, anchorOff, checkpoint, esc, isLocked, locate, num, originOf, parentXf, plElem, player, save, scale, scene, scl, selAll, selId, selNode, setLastArea, setSelId, setSelMore, shiftNode, stage, t, toLocal, toast, topSel } from './core.js';
 import { renderProps, renderTree, syncProps } from './props.js';
@@ -297,11 +298,9 @@ function ctxMenu(e, row) {
   } else {
     h = html`${h}${b('paste', 'Wklej', 'Ctrl+V', !hasClip())}${b('all', 'Zaznacz wszystko', 'Ctrl+A', !scene.nodes.length)}${html`<hr>`}${b('guides', cv.show ? 'Ukryj prowadnice' : 'Pokaż prowadnice')}${b('refs', rf.on ? 'Ukryj sceny odniesienia' : 'Pokaż sceny odniesienia', 'Shift+R')}${b('fit', 'Dopasuj widok', 'Shift+1')}${html`<hr>`}${b('scene', 'Ustawienia sceny')}`;
   }
-  setHtml(m, h); m.hidden = false;
-  const W = innerWidth, H = innerHeight, r = m.getBoundingClientRect();
-  m.style.left = Math.min(e.clientX, W - r.width - 4) + 'px'; m.style.top = Math.min(e.clientY, H - r.height - 4) + 'px';
+  setHtml(m, h); openMenu(m, e.clientX, e.clientY);
 }
-export const ctxClose = () => { $('#ctxMenu').hidden = true; };
+export const ctxClose = () => { if (!$('#ctxMenu').hidden) closeMenu(); };
 // ------------------------------------------------------------ edycja tekstu na kanwie (K5)
 // Dwuklik w zaznaczony tekst albo Enter: pole w miejscu napisu (czcionka, rozmiar, grubość, wyrównanie, kolor, obrót
 // własny i grup – jak ramka zaznaczenia), napis renderera ukryty na czas edycji. Tekst surowy: [[wyróżnienie]], nowe
@@ -417,8 +416,6 @@ export function init() {
       all: selectAllNodes, guides: () => $('#bSafe').click(), refs: toggleRefs, fit: resetView, scene: () => select(null),
     })[a]?.();
   });
-  addEventListener('mousedown', (e) => { if (!e.target.closest('#ctxMenu')) ctxClose(); }, true);
-  addEventListener('blur', ctxClose);
   clipRead(); addEventListener('focus', () => clipRead()); // schowek mógł zmienić się w innym oknie
   addEventListener('keydown', (e) => {
     if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) setSHeld(true);

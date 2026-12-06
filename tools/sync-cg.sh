@@ -19,7 +19,7 @@ DST="$TOP/web"
 # moduły okna (Tauri) wspólne dla okien pakietu – źródło: okno VizRS CG System
 WINDOW_SRC="$CG/source/shell/src"
 WINDOW="gpu.rs scale.rs screen.rs conn_url.rs lang.rs"
-SHARED="renderer.js motion.js qr.js richtext.js ticker-model.js ticker-items.js dialogs.js color-picker.js cgpack.js pack-ui.js dom.js ui.css vizrs-ui.css i18n.js"
+SHARED="renderer.js motion.js qr.js richtext.js ticker-model.js ticker-items.js dialogs.js toast.js menu.js color-picker.js cgpack.js pack-ui.js dom.js ui.css vizrs-ui.css i18n.js"
 # narzędzie słownika języków interfejsu (web/i18n-en.js należy do tego repo)
 I18N_TOOL_SRC="$CG/source/tools/i18n-extract.mjs"
 I18N_TOOL="$TOP/tools/i18n-extract.mjs"

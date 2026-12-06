@@ -22,13 +22,9 @@ export async function api(method, url, body) {
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
-let toastT;
-export function toast(msg, err) {
-  let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-  el.textContent = msg; el.classList.toggle('err', !!err); el.style.opacity = 1; el.style.pointerEvents = '';
-  // wygaszony komunikat zostaje w DOM nad osią czasu – nie może przechwytywać kliknięć (klucze, ramka zaznaczenia)
-  clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; el.style.pointerEvents = 'none'; }, 2600);
-}
+// komunikat – wspólny moduł pakietu (toast(msg, err): err = błąd); schowany komunikat znika z układu, nie zasłania osi czasu
+import { toast } from '/toast.js';
+export { toast };
 // ------------------------------------------------------------ stan
 export let scenes = [], scene = null, selId = null, selMore = [], t = 0, player = null, dirty = false;
 export function setScenes(v) { scenes = v; }

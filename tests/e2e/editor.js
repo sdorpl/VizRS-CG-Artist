@@ -320,8 +320,8 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     // x ekranu dla czasu T: linijka zaczyna się w 0 s, linia końca sceny (3 s) daje skalę osi
     const xT = async (T) => { const x0 = await xAt('#tl .tl-area[data-area="ruler"]'); return x0 + T * ((await xAt('#tl .endline')) - x0) / 3; };
     await at(1.5);
-    // komunikat (toast) leży nad dołem osi czasu przez 2,6 s – w testach myszy chowamy go od razu
-    const noToast = () => p.evaluate(() => { const el = document.querySelector('.toast'); if (el) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } });
+    // komunikat (toast) leży nad dołem osi czasu przez 3 s – w testach myszy chowamy go od razu
+    const noToast = () => p.evaluate(() => { const el = document.querySelector('.toast'); if (el) el.hidden = true; });
     const drag = async (loc, tx, mods = []) => {
       await noToast();
       const [cx, cy] = await cen(loc);

@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **Shared toast and context menu (sdorpl/VizRS PLAN-ui U5):** editor messages use the suite's `toast.js` (a hidden message no longer sits over the timeline) and the canvas, tree and timeline menus open through `menu.js` (one menu at a time, kept inside the window, closed by a click elsewhere, Esc or leaving the window). Modules and `vizrs-ui.css` from VizRS CG System (broadcast command buttons `button.cmd` in the core).
+
 ## 26.12.9 (2026-12-06)
 
 - **Shared suite components instead of local controls (sdorpl/VizRS PLAN-ui U4):** the context menu of the canvas, tree and timeline is the core `.ctxmenu`, the Properties / Motion / Data tabs are a `.seg-group`, the view tools above the canvas are a `.tb` toolbar, section headings in the guides, background and reference pop-ups are `.sec`; the editor's own copies of those rules are gone. In the browser, questions and name prompts use the suite's dialogs (`dialogs.js`) instead of the browser's `alert` / `confirm` / `prompt`; the window keeps system dialogs. Modules, `vizrs-ui.css` and `i18n.js` from VizRS CG System 26.12.7, including the ticker editor asking through the suite dialogs and fully translated, and translated hints of multi-line fields.
