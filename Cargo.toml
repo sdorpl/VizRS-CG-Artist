@@ -8,7 +8,7 @@
 
 [package]
 name = "vizrs-cg-artist"
-version = "26.12.9"
+version = "26.12.10"
 license = "MIT"
 edition = "2021"
 description = "VizRS CG Artist – edytor grafik i animacji VizRS (Tauri 2: Linux, Windows, macOS)"
