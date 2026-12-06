@@ -237,8 +237,8 @@ export function renderProps() {
 
   let ruch = motionForm(n);
   ruch = html`${ruch}<div class="pgroup">Presety animacji (klucze)</div>
-  <div class="pr" style="grid-template-columns:1fr auto auto"><select id="apSel"><option value="">— wybierz —</option>${animPresets.map((x) => html`<option value="${esc(x.id)}" translate="no">${esc(x.name)} (${x.duration}s)</option>`)}</select><button data-ap="apply" title="Wstaw klucze presetu od bieżącego czasu">Zastosuj</button><button data-ap="save" title="Zapisz klucze tego węzła jako preset">＋ zapisz</button></div>
-  <div class="pr" style="grid-template-columns:1fr auto auto auto"><span class="dim" style="font-size:11px">preset = zestaw kluczy (czasy względne)</span><button data-ap="export" title="Pobierz preset do pliku">⇩</button><button data-ap="import" title="Wczytaj preset z pliku">⇧</button><button data-ap="del" class="icon danger" title="Usuń preset"><i class="ico del"></i></button></div>`;
+  <div class="pr" style="grid-template-columns:1fr auto auto"><select id="apSel"><option value="">— wybierz —</option>${animPresets.map((x) => html`<option value="${esc(x.id)}" translate="no">${esc(x.name)} (${x.duration}s)</option>`)}</select><button data-ap="apply" title="Wstaw wejście presetu od bieżącego czasu, a wyjście od ostatniego stop pointu">Zastosuj</button><button data-ap="save" title="Zapisz klucze i ruch tego węzła jako preset (wyjście – od ostatniego stop pointu)">＋ zapisz</button></div>
+  <div class="pr" style="grid-template-columns:1fr auto auto auto"><span class="dim" style="font-size:11px">preset = klucze i ruch; wyjście od ostatniego stopu</span><button data-ap="export" title="Pobierz preset do pliku">⇩</button><button data-ap="import" title="Wczytaj preset z pliku">⇧</button><button data-ap="del" class="icon danger" title="Usuń preset"><i class="ico del"></i></button></div>`;
 
   const vf = variantFields(scene);
   let dane = html`<div class="pgroup">Wariant – widoczność</div>`;

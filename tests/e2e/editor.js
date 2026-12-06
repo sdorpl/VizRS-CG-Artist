@@ -394,6 +394,21 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     const ak = findNode((await api('/api/show')).scenes.flatMap((s) => s.nodes), kId);
     ok(ak?.props?.y === y0 && ak?.anim?.y?.length === 2 && ak.anim.y[0].v === y0 + 40, 'zapis: klucze auto-klucza, wartość wyjściowa Y w props', { props: ak?.props, y: ak?.anim?.y });
 
+    // ---- biblioteka presetów animacji: wyjście (klucze i ruch OUT) od ostatniego stopu sceny docelowej, nie zaraz po wejściu
+    const ap = await p.evaluate(async () => {
+      const P = await import('/editor/presets.js');
+      const src = { id: 'a', type: 'rect', props: {}, anim: { opacity: [{ t: 0, v: 0 }, { t: 0.5, v: 1 }, { t: 1, v: 0 }] } };
+      const prK = P.presetFromNode(src, 'fade', 0.5);
+      const hold = { stops: [2], duration: 2.5, nodes: [{ id: 'b', type: 'rect', props: {} }] };
+      P.applyPreset(hold.nodes[0], prK, hold, 0);
+      const mo = P.presetFromNode({ id: 'm', type: 'rect', props: {}, motion: { in: { type: 'fade', dur: 0.4 }, out: { type: 'slide', dur: 0.6 }, after: 'x' } }, 'ruch', Infinity);
+      const bare = { stops: [], duration: 1, nodes: [{ id: 'c', type: 'rect', props: {} }] };
+      P.applyPreset(bare.nodes[0], mo, bare, 0);
+      return { keys: hold.nodes[0].anim.opacity.map((k) => `${k.t}=${k.v}`).join(' '), hold: [hold.stops, hold.duration], mo: bare.nodes[0].motion, bare: [bare.stops, bare.duration] };
+    });
+    ok(ap.keys === '0=0 0.5=1 2=1 2.5=0' && JSON.stringify(ap.hold) === '[[2],2.5]', 'preset kluczy: wejście od bieżącego czasu, wyjście od ostatniego stopu (długie trzymanie)', ap);
+    ok(ap.mo?.out?.type === 'slide' && !ap.mo.after && JSON.stringify(ap.bare) === '[[0.4],1]', 'preset ruchu: IN/OUT z zakładki Ruch, bez „po węźle”; scena bez stopu dostaje stop po wejściu', ap);
+
     ok(errs.length === 0, 'bez błędów JS', errs);
   } catch (e) {
     console.error(e); failures++;
