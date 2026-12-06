@@ -246,10 +246,10 @@ export function tlMenu(e, nid, sec) {
   if (sec) {
     const keyable = (sec === 'in' || sec === 'out') && (() => { try { return MO.motionToKeys({ [sec]: n.motion[sec] }, { rest: restOf(n, 0), outStart: Number.isFinite(outStartOf()) ? outStartOf() : 1, shift: 0 }).done.length > 0; } catch { return false; } })();
     const kind = PH_LABEL[sec] || sec, del = `Usuń ${kind}`;
-    h = html`${h}<div class="h4">${kind}</div>${b('keys:' + sec, 'Rozbij na klucze', !keyable, keyable ? 'Preset → klucze; z istniejącymi kluczami tych właściwości – scalenie' : sec === 'in' || sec === 'out' ? 'Ten typ ruchu nie ma odpowiednika w kluczach (przesłona, obrót, odwrócenie…)' : 'Pętle i efekty tekstu zostają presetami')}${b('tab:' + sec, 'Pokaż w zakładce Ruch')}${b('del:' + sec, del)}`;
+    h = html`${h}<div class="h">${kind}</div>${b('keys:' + sec, 'Rozbij na klucze', !keyable, keyable ? 'Preset → klucze; z istniejącymi kluczami tych właściwości – scalenie' : sec === 'in' || sec === 'out' ? 'Ten typ ruchu nie ma odpowiednika w kluczach (przesłona, obrót, odwrócenie…)' : 'Pętle i efekty tekstu zostają presetami')}${b('tab:' + sec, 'Pokaż w zakładce Ruch')}${b('del:' + sec, del)}`;
   } else {
     const m = n.motion || {}, txt = n.type === 'text' || n.type === 'clock';
-    h = html`${h}<div class="h4">Dodaj ruch</div>`;
+    h = html`${h}<div class="h">Dodaj ruch</div>`;
     for (const k of ['in', 'out', 'textIn', 'textOut', 'loop']) {
       if ((k === 'textIn' || k === 'textOut') && !txt) continue;
       const has = k === 'loop' || k === 'textIn' || k === 'textOut' ? m[k]?.type && m[k].type !== 'none' : !!m[k]?.type;
@@ -264,7 +264,7 @@ export function keyRowMenu(e, nid, prop) {
   const n = locate(nid)?.node; if (!n?.anim?.[prop]?.length) return;
   if (selId !== nid) select(nid);
   const b = (act, label, tip = '', cls = '') => html`<button data-cx="tl:${act}|${nid}" class="${cls}" title="${esc(tip)}"><span>${label}</span></button>`;
-  setHtml($('#ctxMenu'), html`<div class="h4">${esc(PROPS[prop]?.label || prop)}</div>${b('ksel:' + prop, 'Zaznacz klucze', 'Też dwuklik w nazwę wiersza (Ctrl – dołóż do zaznaczenia)')}${b('kdel:' + prop, 'Usuń klucze tej właściwości', 'Ctrl+Z przywraca', 'danger')}${b('kdelall:', 'Usuń klucze elementu', 'Wszystkie klucze elementu – z potwierdzeniem; presety ruchu zostają', 'danger')}`);
+  setHtml($('#ctxMenu'), html`<div class="h">${esc(PROPS[prop]?.label || prop)}</div>${b('ksel:' + prop, 'Zaznacz klucze', 'Też dwuklik w nazwę wiersza (Ctrl – dołóż do zaznaczenia)')}${b('kdel:' + prop, 'Usuń klucze tej właściwości', 'Ctrl+Z przywraca', 'danger')}${b('kdelall:', 'Usuń klucze elementu', 'Wszystkie klucze elementu – z potwierdzeniem; presety ruchu zostają', 'danger')}`);
   placeMenu(e);
 }
 function placeMenu(e) {

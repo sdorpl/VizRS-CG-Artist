@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **Shared suite components instead of local controls (sdorpl/VizRS PLAN-ui U4):** the context menu of the canvas, tree and timeline is the core `.ctxmenu`, the Properties / Motion / Data tabs are a `.seg-group`, the view tools above the canvas are a `.tb` toolbar, section headings in the guides, background and reference pop-ups are `.sec`; the editor's own copies of those rules are gone. In the browser, questions and name prompts use the suite's dialogs (`dialogs.js`) instead of the browser's `alert` / `confirm` / `prompt`; the window keeps system dialogs. Modules and `vizrs-ui.css` from VizRS CG System 26.12.6 (commit 533e27c), including the ticker editor asking through the suite dialogs and fully translated.
+
 ## 26.12.8 (2026-12-04)
 
 - **Consistent suite UI (sdorpl/VizRS PLAN-ui U1, U3):** the Inter UI font from VizRS CG System's `vizrs-ui.css`; the top bar in one row with the Artist icon as the logo, the connection status pill moved from the status bar next to the scene list, action buttons without a frame until hovered (the scene label is now the list's tooltip). `vizrs-ui.css` from VizRS CG System 26.12.5.

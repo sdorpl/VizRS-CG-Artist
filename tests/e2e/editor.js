@@ -39,7 +39,26 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     if (srv.exitCode !== null) throw new Error('vizrs nie wystartował');
     const p = await browser.newPage({ viewport: { width: 1600, height: 950 } });
     p.on('pageerror', (e) => errs.push(e.message));
-    p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? (globalThis.promptAnswer ?? d.defaultValue()) : undefined));
+    p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined));
+    // okna strony zamiast okienek przeglądarki – pytania pakietu (dialogs.js) i pole tekstowe (native.js promptBox):
+    // pole – window.__promptAnswer (null = wartość domyślna), potem przycisk główny (albo odpowiedź z window.__answers)
+    await p.addInitScript(() => {
+      new MutationObserver(() => {
+        const back = document.querySelector('.dlg-back:not([data-e2e]), .nd-back:not([data-e2e])');
+        if (!back) return;
+        back.dataset.e2e = '1';
+        setTimeout(() => {
+          const inp = back.querySelector('.dlg-input, .nd-in');
+          if (inp && window.__promptAnswer != null) { inp.value = window.__promptAnswer; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+          // pytanie tak/nie: kolejka odpowiedzi window.__answers (domyślnie tak), treści pytań w window.__asks
+          let yes = true;
+          if (!inp && Array.isArray(window.__answers)) { window.__asks?.push(back.querySelector('.dlg-text')?.textContent || ''); yes = window.__answers.shift() ?? true; }
+          const main = back.querySelector('.dlg-btns button.acc, .nd-b button.acc') || [...back.querySelectorAll('.dlg-btns button')].pop();
+          (yes ? main : back.querySelector('.dlg-btns button:not(.acc)') || main).click();
+        }, 30);
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const setAnswer = (v) => p.evaluate((x) => { window.__promptAnswer = x; }, v ?? null);
     await p.route('**/native.css', (r) => r.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(WEB, 'native.css'), 'utf8') }));
     // moduły edytora (`web/editor/`) – serwer `vizrs` ich nie zna, w oknie podaje je binarka
     await p.route('**/editor/*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(WEB, 'editor', path.basename(new URL(r.request().url()).pathname)), 'utf8') }));
@@ -79,10 +98,10 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     ok((await nodeEl.count()) === 1 && (await nodeEl.textContent()).includes('Ala ma kota'), 'kanwa rysuje nowy element z tekstem z panelu');
 
     // ---- pole kontrolne
-    globalThis.promptAnswer = 'tytul';
+    await setAnswer('tytul');
     await p.locator('#props [data-field="text"]').first().click();
     await sleep(200);
-    globalThis.promptAnswer = undefined;
+    await setAnswer(undefined);
     ok((await p.textContent(`#tree .item[data-id="${newId}"]`)).includes('tytul'), 'pole kontrolne „tytul” widoczne w drzewie', await p.textContent(`#tree .item[data-id="${newId}"]`));
 
     // ---- klucze animacji: dwa klucze właściwości X w różnym czasie (scena otwiera się w pierwszym stop poincie – czas 0 jawnie)
@@ -165,7 +184,7 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
 
     // ---- właściwości sceny: wariant i powiązanie (dock)
     await items().first().click();
-    globalThis.promptAnswer = undefined;
+    await setAnswer(undefined);
     await p.click('#addVar'); // domyślnie: styl = info, pilne
     await sleep(200);
     await p.click('#dkAdd');
@@ -188,9 +207,9 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     await p.click('#ctxMenu [data-cx="copy"]');
     const clip = await p.evaluate(() => JSON.parse(localStorage.getItem('vizrs.clipNodes') || 'null'));
     ok(clip?.nodes?.[0]?.node?.id === newId && clip.meta?.styl?.type === 'select', 'Kopiuj z drzewa: element i opis wariantu w schowku', clip?.meta);
-    globalThis.promptAnswer = 'Test e2e';
+    await setAnswer('Test e2e');
     await p.click('#bNew'); await sleep(600);
-    globalThis.promptAnswer = undefined;
+    await setAnswer(undefined);
     const sc2 = (await api('/api/show')).scenes;
     const created = sc2.find((s) => s.name === 'Test e2e');
     ok(sc2.length === sc1.length + 1 && created && (await p.inputValue('#sceneSel')) === created.id, 'Nowa scena: zapisana i otwarta');
@@ -262,7 +281,7 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     ok((await kSel()) === 4, 'ramka (Shift+przeciągnięcie) zaznacza klucze w obu wierszach', await kSel());
     await p.keyboard.press('Control+a'); await sleep(100);
     ok((await kSel()) === total, 'Ctrl+A na osi czasu: wszystkie klucze', await kSel());
-    await p.evaluate(() => { window.__asks = []; window.__answers = [true, false]; window.confirm = (m) => { window.__asks.push(m); return window.__answers.shift() ?? true; }; });
+    await p.evaluate(() => { window.__asks = []; window.__answers = [true, false]; });
     await p.click('#keyDelAll'); await sleep(200);
     ok((await kAll()) === total && (await p.evaluate(() => window.__asks.length)) === 2, 'usuń wszystkie: odmowa w drugim pytaniu nic nie usuwa', { k: await kAll(), asks: await p.evaluate(() => window.__asks) });
     await p.evaluate(() => { window.__asks = []; window.__answers = [true, true]; });

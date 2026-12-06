@@ -8,7 +8,7 @@ DICTS="$(ls web/i18n-*.js | grep -v '/i18n\.js$')"
 want="pl $(for d in $DICTS; do basename "$d" .js | sed 's/^i18n-//'; done | sort | tr '\n' ' ')"
 bad=0
 for d in $DICTS; do
-  node tools/i18n-extract.mjs check "$d" web/artist.html web/editor web/motion.js web/renderer.js web/native.js web/pack-ui.js web/color-picker.js src/menu.rs src ui/connect.html || bad=1
+  node tools/i18n-extract.mjs check "$d" web/artist.html web/editor web/motion.js web/renderer.js web/native.js web/pack-ui.js web/color-picker.js web/ticker-items.js web/dialogs.js src/menu.rs src ui/connect.html || bad=1
 done
 for p in web/artist.html; do
   got="$(sed -n 's/.*<script src="\/i18n.js" data-langs="\([^"]*\)".*/\1/p' "$p")"

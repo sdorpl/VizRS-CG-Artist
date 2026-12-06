@@ -68,20 +68,10 @@
   #alignBar input { width: 46px; }
   #alignBar .sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
   .selx.key { border-style: solid; border-width: 2px; }
-  #ctxMenu { position: fixed; z-index: 50; min-width: 220px; max-height: 80vh; overflow: auto; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12px; }
-  #ctxMenu[hidden] { display: none; }
   #stage .vz-node.vz-editing { visibility: hidden !important; }
   #txEdit { position: absolute; z-index: 8; margin: 0; padding: 0; border: 0; outline: 1px dashed var(--acc); background: rgba(0,0,0,.45); resize: none; overflow: hidden;
     white-space: pre-wrap; transform-origin: 50% 50%; caret-color: var(--acc); box-sizing: border-box; }
   #txEditInfo { position: absolute; z-index: 8; font-size: 10px; background: var(--acc); color: #000; padding: 1px 5px; pointer-events: none; white-space: nowrap; }
-  #ctxMenu button { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; background: none; text-align: left; padding: 4px 8px; border-radius: 4px; height: auto; }
-  #ctxMenu button:hover:not(:disabled) { background: var(--acc); color: var(--acc-ink); }
-  #ctxMenu button:disabled { opacity: .4; }
-  #ctxMenu button span { flex: 1; }
-  #ctxMenu kbd { font: 11px ui-monospace, monospace; opacity: .7; }
-  #ctxMenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
-  #ctxMenu .h4 { padding: 4px 8px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--acc); }
   #box.smove { cursor: grab; }
   #dockBar b { color: #2fd4c8; font-weight: 600; }
   #dockBar .mono { font: 12px ui-monospace, monospace; }
@@ -127,12 +117,11 @@
   #tree .item.sel2 { background: var(--sel); }
   .vpop { position: absolute; right: 8px; top: 34px; z-index: 9; background: var(--panel-h); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.5); font-size: 12px; min-width: 250px; }
   .vpop[hidden] { display: none; }
-  .vpop h4 { margin: 6px 0 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--acc); }
+  .vpop .sec { margin: 8px 0 4px; }
   .vpop label { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
   .vpop .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .vpop .sw button { height: 26px; padding: 0; border: 1px solid var(--line); font-size: 10px; }
   .vpop .sw button.on { outline: 2px solid var(--acc); outline-offset: 1px; }
-  #vTools button.on { border-color: var(--acc); color: var(--acc); }
   #vTools { position: absolute; right: 8px; top: 6px; z-index: 7; display: flex; align-items: center; gap: 3px; }
   #vZoom { font: 11px ui-monospace, monospace; color: var(--dim); min-width: 44px; text-align: center; }
   #info { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--dim); z-index: 6; pointer-events: none; }
@@ -152,9 +141,8 @@
   #propsP { display: flex; flex-direction: column; }
   .ptools { padding: 4px 6px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
   .ptools[hidden] { display: none; }
-  .ptabs { display: flex; gap: 2px; }
-  .ptabs button { flex: 1; padding: 3px 4px; font-size: 12px; position: relative; }
-  .ptabs button.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
+  .ptabs { display: flex; }
+  .ptabs button { flex: 1; justify-content: center; padding: 3px 4px; font-size: 12px; }
   .ptabs button.dot::after { content: '•'; position: absolute; right: 4px; top: -1px; color: var(--blue); font-size: 14px; }
   #pall.on { border-color: var(--acc); color: var(--acc); }
   button.pgroup { display: flex; width: 100%; gap: 4px; align-items: center; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; text-align: left; cursor: pointer; }
@@ -194,10 +182,6 @@
   .agrid button:hover { border-color: var(--acc); }
   .agrid button.on { background: var(--acc); border-color: var(--acc); }
   .anchor-row [data-anchorlbl] { white-space: nowrap; font-size: 11px; }
-  .segb { display: inline-flex; }
-  .segb button { border-radius: 0; padding: 0 7px; height: 22px; min-width: 24px; font-size: 13px; line-height: 20px; }
-  .segb button:first-child { border-radius: 4px 0 0 4px; } .segb button:last-child { border-radius: 0 4px 4px 0; }
-  .segb button.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
   /* zaokrąglenie: „wszystkie rogi” + schemat prostokąta (rogi w narożnikach, boki na krawędziach, podgląd w środku) */
   .prad .rtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; }
   .prad .rtog { height: 24px; font-size: 12px; padding: 0 8px; }
@@ -321,7 +305,6 @@
   #tc { width: 76px; font-family: var(--mono); text-align: right; }
   .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
   .dirty::after { content: ' ●'; color: var(--acc); }
-  .empty { padding: 30px; text-align: center; color: var(--dim); }
   .prtk { padding: 4px 8px; }
   .prtk .prtk-h { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 3px; }
   .prtk .tkx-row { grid-template-columns: 18px 18px minmax(52px, 80px) 1fr auto auto auto auto; gap: 3px; }
@@ -388,7 +371,7 @@
       <div id="overWarn" hidden></div>
       <div id="dockBar" hidden></div>
       <div id="marq" hidden></div>
-      <div id="ctxMenu" hidden></div>
+      <div id="ctxMenu" class="ctxmenu" role="menu" hidden></div>
       <div id="alignBar" hidden>
         <select id="alRef" title="Wyrównaj względem"><option value="sel">do zaznaczenia</option><option value="key">do kluczowego</option><option value="frame">do kadru</option><option value="safe">do obszaru grafiki 90%</option></select>
         <button data-al="l" title="Wyrównaj lewe krawędzie">⇤</button><button data-al="cx" title="Wyrównaj środki w poziomie">↔</button><button data-al="r" title="Wyrównaj prawe krawędzie">⇥</button>
@@ -404,7 +387,7 @@
       <div id="pGuides" class="vpop" hidden></div>
       <div id="pBg" class="vpop" hidden></div>
       <div id="pRefs" class="vpop" hidden></div>
-      <div id="vTools"><button id="vSnap" class="icon" title="Przyciąganie do krawędzi, środka, obszarów bezpiecznych i innych elementów (podczas przeciągania Ctrl = bez przyciągania)">🧲</button>
+      <div id="vTools" class="tb"><button id="vSnap" class="icon" title="Przyciąganie do krawędzi, środka, obszarów bezpiecznych i innych elementów (podczas przeciągania Ctrl = bez przyciągania)">🧲</button>
         <button id="vRefs" class="icon" title="Sceny odniesienia: inne sceny show na kanwie, jak złożą się na wyjściu – do ustawiania belki względem tickera, logo… (Shift+R = pokaż / ukryj)">⧉<span id="vRefsN"></span></button>
         <button id="vGuides" class="icon" title="Prowadnice: obszary bezpieczne EBU R 95, kadry 4:3 / 14:9, środek, trójpodział, siatka">⌗</button>
         <button id="vBg" class="icon" title="Tło kanwy (tylko podgląd – nie trafia do sceny)">▦</button>
@@ -418,7 +401,7 @@
   <section class="panel" id="propsP" data-hint="Właściwości: przeciągnij nazwę w poziomie = zmiana wartości · ◆ = klucz animacji w bieżącym czasie · łańcuch = pole kontrolne w Trio">
     <header><h3 id="propsTitle">Właściwości</h3></header>
     <div class="ptools" id="ptools" hidden>
-      <div class="ptabs"><button data-ptab="wl" title="Wygląd, położenie, tekst">Właściwości</button><button data-ptab="ruch" title="Presety wejścia/wyjścia, efekty tekstu, pętle, presety kluczy">Ruch</button><button data-ptab="dane" title="Pola kontrolne i wariant widoczności">Dane</button></div>
+      <div class="ptabs seg-group"><button data-ptab="wl" title="Wygląd, położenie, tekst">Właściwości</button><button data-ptab="ruch" title="Presety wejścia/wyjścia, efekty tekstu, pętle, presety kluczy">Ruch</button><button data-ptab="dane" title="Pola kontrolne i wariant widoczności">Dane</button></div>
       <div class="row"><input id="psearch" class="grow" type="search" placeholder="Szukaj właściwości… (/)"><button id="pall" title="Podstawowe: rzadkie właściwości ukryte, o ile nie są użyte · Wszystko: pełna lista">Podstawowe</button></div>
     </div>
     <div class="scroll" id="props"></div>

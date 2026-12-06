@@ -139,10 +139,10 @@ export function renderRefsPop() {
   const pos = (s) => layerName(s) === layerName(scene) ? 'ta sama warstwa' : refAbove(s) ? 'nad' : 'pod';
   const size = (s) => (s.width || 1920) !== scene.width || (s.height || 1080) !== scene.height;
   setHtml($('#pRefs'), html`<label><input type="checkbox" data-rf="on" ${rf.on ? 'checked' : ''}> <b>Pokaż sceny odniesienia</b> <span class="dim">(Shift+R)</span></label>
-    <h4>Odniesienia dla „${esc(scene.name)}”</h4>
+    <div class="sec">Odniesienia dla „${esc(scene.name)}”</div>
     <div class="rflist">${others.length ? others.map((s) => html`<label title="${esc(s.name)} · warstwa ${esc(layerName(s))}"><input type="checkbox" data-rfid="${esc(s.id)}" ${sel.has(s.id) ? 'checked' : ''}><span class="nm">${esc(s.name)}</span><span class="pill">${esc(layerName(s))}</span><span class="pos">${pos(s)}</span>${size(s) ? html`<span class="warn" title="Inna rozdzielczość – rysowana w px kadru bez skalowania">⚠</span>` : ''}</label>`) : html`<div class="dim">Show nie ma innych scen.</div>`}</div>
     ${others.some((s) => sel.has(s.id) && layerName(s) === layerName(scene)) ? html`<div class="warn">Sceny tej samej warstwy zastępują się na antenie – nie będą widoczne razem.</div>` : ''}
-    <h4>Wygląd</h4>
+    <div class="sec">Wygląd</div>
     <div class="rfrow"><span>krycie</span><input type="range" min="10" max="100" step="5" data-rf="opacity" value="${Math.round(rf.opacity * 100)}" title="${Math.round(rf.opacity * 100)}%"></div>
     <div class="rfrow"><span>kolejność</span><select data-rf="mode"><option value="layers" ${rf.mode === 'layers' ? 'selected' : ''}>wg warstw – jak na wyjściu</option><option value="under" ${rf.mode === 'under' ? 'selected' : ''}>wszystkie pod sceną</option><option value="over" ${rf.mode === 'over' ? 'selected' : ''}>wszystkie nad sceną</option></select></div>
     <div class="rfrow"><span>czas</span><select data-rf="time"><option value="stop" ${rf.time === 'stop' ? 'selected' : ''}>pierwszy stop point (na antenie)</option><option value="head" ${rf.time === 'head' ? 'selected' : ''}>jak głowica osi czasu</option></select></div>

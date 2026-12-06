@@ -35,6 +35,7 @@ Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri
 | S16 | Jedna oś czasu (plan `../VizRS CG System/docs/plany/PLAN-jeden-ruch.md`, J1–J4 + maska warstwy J5) i rozmiar okna przy skalowaniu ułamkowym (`src/screen.rs`) | zrobione – wydania 26.11.6–26.11.7 |
 
 ## Następne zadanie
+- **Spójny UI (sdorpl/VizRS PLAN-ui):** U4 – kontrolki z rdzenia `vizrs-ui.css` (menu kontekstowe, zakładki, pasek narzędzi widoku, nagłówki), okna pytań pakietu w przeglądarce – w `main`, czeka na wydanie; dalej U5 (wspólne toast i menu – moduł JS).
 Plany strony Artist (P1–P4 pozycjonowania, K1–K5 edycji na kanwie, J1–J5 jednej osi czasu, ruch belek A2/B1–B4) – zrobione. Otwarte:
 - **S6 / A5** – import `.cgpack` w Ruście: czeka na decyzję (zależność ZIP/deflate albo własny kod).
 - **Paczki Windows i macOS** – sprawdzić ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis – LUKI #13.

@@ -3,6 +3,7 @@
 // W oknie natywnym pytania idą do systemowych okien dialogowych (`dialog`), a zachowania przeglądarki
 // (menu kontekstowe, skróty przeglądarki, nawigacja przyciskami myszy, przeciąganie obrazów) są wyłączone.
 import { html, setHtml } from './dom.js';
+import * as dlg from './dialogs.js';
 const shell = window.__vizrsShell;
 // __vizrsPost: okno Tauri (tam `window.ipc` należy do Tauri i nie da się go podmienić); inaczej `window.ipc` (GTK, wry)
 const post = (o) => { try { const m = 'app:' + JSON.stringify(o); if (window.__vizrsPost) window.__vizrsPost(m); else window.ipc.postMessage(m); } catch { /* okno zamykane */ } };
@@ -22,16 +23,17 @@ if (shell) {
 
 /**
  * Systemowe okno z pytaniem; wynik: numer przycisku (ostatni = anuluj / zamknięte).
- * buttons: 1–3 etykiety, pierwsza to przycisk domyślny. W przeglądarce: alert/confirm.
+ * buttons: 1–3 etykiety, pierwsza to przycisk domyślny. W przeglądarce: okna pytań pakietu (dialogs.js).
  */
 export function choose(text, { title = 'VizRS CG Artist', buttons = ['OK', 'Anuluj'], kind = 'warning' } = {}) {
   text = String(text).slice(0, MAX_TEXT);
   buttons = buttons.slice(0, 3).map((b) => String(b).slice(0, MAX_BTN));
   if (!shell) {
-    if (buttons.length === 1) { alert(text); return Promise.resolve(0); }
-    // tytuł i treść tłumaczone osobno (jak w oknie natywnym – lang::tr): sklejonych słownik nie zna
-    const tr = window.VizRSI18n?.tr || ((x) => x);
-    return Promise.resolve(confirm(`${tr(title)}\n\n${tr(text)}`) ? 0 : buttons.length - 1);
+    // w przeglądarce okna pytań pakietu (dialogs.js, wygląd z vizrs-ui.css) zamiast alert/confirm
+    if (buttons.length === 1) return dlg.choose(text, [{ label: buttons[0], value: 0, main: true }], { title }).then(() => 0);
+    if (buttons.length === 2) return dlg.ask(text, { title, ok: buttons[0], cancel: buttons[1] }).then((yes) => (yes ? 0 : 1));
+    return dlg.choose(text, buttons.slice(0, -1).map((label, i) => ({ label, value: i, main: i === 0 })), { title })
+      .then((v) => (v === null ? buttons.length - 1 : v));
   }
   shell.lastDialog = text;
   const id = ++dialogSeq;
@@ -46,11 +48,11 @@ export function messageBox(text, { kind = 'info', ...o } = {}) {
   return choose(text, { ...o, kind, buttons: ['OK'] });
 }
 
-// Pole tekstowe: systemowe okna dialogowe go nie mają, więc to okno strony w układzie przycisków danego systemu
+// Pole tekstowe: systemowe okna dialogowe go nie mają, więc to okno strony w układzie przycisków danego systemu – także
+// w przeglądarce zamiast prompt() (puste pole = pusty tekst, Anuluj / Esc = null)
 // (Windows: OK, Anuluj; macOS i Linux: Anuluj, OK – przycisk domyślny po prawej).
 let textOpen = false;
 export function promptBox(text, value = '', { title = '', ok = 'OK', cancel = 'Anuluj' } = {}) {
-  if (!shell) return Promise.resolve(prompt(text, value));
   return new Promise((res) => {
     textOpen = true;
     const d = document.createElement('div');

@@ -139,16 +139,16 @@ function syncCvUI() {
 function renderGuidesPop() {
   const ck = (key, on, label, extra = '') => html`<label><input type="checkbox" data-cv="${key}" ${on ? 'checked' : ''}> ${label}${extra}</label>`;
   setHtml($('#pGuides'), html`${ck('show', cv.show, html`<b>Pokaż prowadnice</b> (▢ Safe)`)}
-    <h4>Obszary bezpieczne i kadry</h4>${GUIDES.map((g) => ck('g.' + g.k, cv.g[g.k], html`<span style="color:${g.c}">▭</span> ${esc(g.label)}`))}
-    <h4>Pomocnicze</h4>${ck('center', cv.center, 'Środek kadru')}${ck('thirds', cv.thirds, 'Trójpodział')}
+    <div class="sec">Obszary bezpieczne i kadry</div>${GUIDES.map((g) => ck('g.' + g.k, cv.g[g.k], html`<span style="color:${g.c}">▭</span> ${esc(g.label)}`))}
+    <div class="sec">Pomocnicze</div>${ck('center', cv.center, 'Środek kadru')}${ck('thirds', cv.thirds, 'Trójpodział')}
     ${ck('grid', cv.grid, 'Siatka', html` <select data-cv="gridStep" style="margin-left:auto">${[10, 20, 25, 50, 100, 200].map((v) => html`<option ${v === cv.gridStep ? 'selected' : ''}>${v}</option>`)}</select> px`)}
-    <h4>Przesuwanie</h4>${ck('snap', cv.snap, 'Przyciąganie (Ctrl w trakcie = bez)')}`);
+    <div class="sec">Przesuwanie</div>${ck('snap', cv.snap, 'Przyciąganie (Ctrl w trakcie = bez)')}`);
 }
 function renderBgPop() {
   const imgs = assets.filter((a) => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(a.name)).map((a) => a.name);
-  setHtml($('#pBg'), html`<h4>Tło kanwy</h4><div class="sw">${BGS.map(([k, label, c]) => html`<button data-bg="${k}" class="${cv.bg === k ? 'on' : ''} ${k.startsWith('checker') ? k : ''}" title="${label}" style="${c ? `background:${c};color:${k === 'white' ? '#000' : '#fff'}` : k === 'color' ? `background:${cv.bgColor}` : ''}">${esc(label)}</button>`)}</div>
+  setHtml($('#pBg'), html`<div class="sec">Tło kanwy</div><div class="sw">${BGS.map(([k, label, c]) => html`<button data-bg="${k}" class="${cv.bg === k ? 'on' : ''} ${k.startsWith('checker') ? k : ''}" title="${label}" style="${c ? `background:${c};color:${k === 'white' ? '#000' : '#fff'}` : k === 'color' ? `background:${cv.bgColor}` : ''}">${esc(label)}</button>`)}</div>
     <label style="margin-top:6px">Własny kolor <input type="color" id="bgColor" value="${cv.bgColor}" style="margin-left:auto"></label>
-    <h4>Obraz referencyjny (z zasobów)</h4>
+    <div class="sec">Obraz referencyjny (z zasobów)</div>
     <div class="row"><select id="bgImg" class="grow"><option value="">— brak —</option>${imgs.map((n) => html`<option ${cv.bg === 'image' && n === cv.bgImg ? 'selected' : ''}>${esc(n)}</option>`)}</select><button id="bgUp" title="Wgraj obraz (np. kadr programu) do zasobów">Wgraj…</button></div>
     <div class="dim" style="margin-top:6px;font-size:11px">Tylko podgląd w Artist – nie zmienia sceny ani wyjścia.</div>`);
 }
