@@ -3,7 +3,8 @@
 #   tools/sync-cg.sh [KATALOG-CG-SYSTEM]          – skopiuj moduły, fonty i fonts.css do web/
 #   tools/sync-cg.sh --check [KATALOG-CG-SYSTEM]  – sprawdź, że web/ jest identyczne ze źródłem (CI, bramka)
 # Domyślnie ../VizRS CG System. Wersja źródła: web/CG_SYSTEM (pełny commit CG System – CI pobiera go do --check). Zmiana rysowania zawsze najpierw w CG System, potem tu ten skrypt.
-# Także rdzeń języków interfejsu (web/i18n.js) i jego narzędzie (tools/i18n-extract.mjs; słownik web/i18n-en.js jest tutejszy).
+# Także rdzeń języków interfejsu (web/i18n.js) i jego narzędzie (tools/i18n-extract.mjs; słownik web/i18n-en.js jest tutejszy)
+# oraz bramka spójności UI (tools/ui-gate.mjs; w CI: node tools/ui-gate.mjs web).
 # Także moduły okna wspólne dla okien pakietu (src/gpu.rs, src/scale.rs, src/screen.rs, src/conn_url.rs ← source/shell/src/).
 # Także informacja o aktualizacji AppImage (tools/appimage-update-info.sh ← deploy/appimage/update-info.sh; workflow wydania).
 # artist.html, editor/, native.js i native.css NIE są tu kopiowane – od wydzielenia (2026-11-07) należą do tego repo.
@@ -23,6 +24,9 @@ SHARED="renderer.js motion.js qr.js richtext.js ticker-model.js ticker-items.js 
 # narzędzie słownika języków interfejsu (web/i18n-en.js należy do tego repo)
 I18N_TOOL_SRC="$CG/source/tools/i18n-extract.mjs"
 I18N_TOOL="$TOP/tools/i18n-extract.mjs"
+# bramka spójności UI pakietu (sdorpl/VizRS PLAN-ui U7) – wygląd komponentów rdzenia tylko w vizrs-ui.css
+UI_GATE_SRC="$CG/source/tools/ui-gate.mjs"
+UI_GATE="$TOP/tools/ui-gate.mjs"
 # wektory reguł plików paczki – czyta je test `deploy.rs` (te same przypadki co tests/cgpack.mjs w CG System)
 VEC_SRC="$CG/source/tests/vectors/cgpack-placer.json"
 VEC_DST="$TOP/tests/cgpack-placer.json"
@@ -57,6 +61,7 @@ if [ -n "$CHECK" ]; then
   done
   cmp -s "$VEC_SRC" "$VEC_DST" || { echo "różni się: tests/cgpack-placer.json" >&2; bad=1; }
   cmp -s "$I18N_TOOL_SRC" "$I18N_TOOL" || { echo "różni się: tools/i18n-extract.mjs" >&2; bad=1; }
+  cmp -s "$UI_GATE_SRC" "$UI_GATE" || { echo "różni się: tools/ui-gate.mjs" >&2; bad=1; }
   cmp -s "$UPD_SRC" "$UPD" || { echo "różni się: tools/appimage-update-info.sh" >&2; bad=1; }
   for f in $WINDOW; do cmp -s "$WINDOW_SRC/$f" "$TOP/src/$f" || { echo "różni się: src/$f" >&2; bad=1; }; done
   fonts_css | cmp -s - "$DST/fonts/fonts.css" || { echo "różni się: web/fonts/fonts.css" >&2; bad=1; }
@@ -72,6 +77,7 @@ mkdir -p "$DST"
 for f in $SHARED; do cp "$SRC/$f" "$DST/$f"; done
 mkdir -p "$(dirname "$VEC_DST")"; cp "$VEC_SRC" "$VEC_DST"
 cp "$I18N_TOOL_SRC" "$I18N_TOOL"
+cp "$UI_GATE_SRC" "$UI_GATE"
 cp "$UPD_SRC" "$UPD"
 for f in $WINDOW; do cp "$WINDOW_SRC/$f" "$TOP/src/$f"; done
 rm -rf "$DST/fonts"

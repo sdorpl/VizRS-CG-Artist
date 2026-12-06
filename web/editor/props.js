@@ -23,7 +23,7 @@ export function renderTree() {
       const lk = isLocked(n.id);
       h = html`${h}<div class="item ${n.id === selId ? 'sel' : selMore.includes(n.id) ? 'sel2' : ''} ${n.hidden ? 'hid' : ''} ${lk ? 'lockd' : ''}" data-id="${n.id}" draggable="${!lk}" style="padding-left:${10 + d * 16}px">
         <span class="ic">${TYPES[n.type]?.icon || '?'}</span><span class="grow" translate="no">${esc(n.name || n.type)}</span>
-        ${fl.map((f) => html`<span class="pill fld" title="pole kontrolne" translate="no">${esc(f)}</span>`)}
+        ${fl.map((f) => html`<span class="pill info" title="pole kontrolne" translate="no">${esc(f)}</span>`)}
         ${Object.values(n.anim || {}).some((a) => a?.length) ? html`<span class="dim" title="animowany">◆</span>` : ''}
         <span class="lock ${n.locked ? 'on' : ''}" data-lock="${n.id}" title="${n.locked ? 'odblokuj' : lk ? 'zablokowany przez grupę' : 'zablokuj na kanwie'}">${n.locked ? '🔒' : lk ? '·' : '🔓'}</span>
         <span class="eye" data-eye="${n.id}" title="pokaż/ukryj">${n.hidden ? '○' : '◉'}</span></div>`;
@@ -251,7 +251,7 @@ export function renderProps() {
   } else dane = html`${dane}<div class="dim pnote">Zdefiniuj warianty w ustawieniach sceny (kliknij puste tło), aby pokazywać ten węzeł tylko w wybranym wariancie.</div>`;
   const fl = Object.entries(n.fields || {});
   dane = html`${dane}<div class="pgroup">Pola kontrolne węzła</div>${fl.length
-    ? fl.map(([p, f]) => html`<div class="pr" style="grid-template-columns:1fr 1fr 24px"><span>${esc(PROPS[p]?.label || p)}</span><span class="pill fld">${esc(f)}</span><button class="icon fbtn on" data-field="${p}" title="Zmień lub usuń pole kontrolne"><i class="ico link"></i></button></div>`)
+    ? fl.map(([p, f]) => html`<div class="pr" style="grid-template-columns:1fr 1fr 24px"><span>${esc(PROPS[p]?.label || p)}</span><span class="pill info">${esc(f)}</span><button class="icon fbtn on" data-field="${p}" title="Zmień lub usuń pole kontrolne"><i class="ico link"></i></button></div>`)
     : html`<div class="dim pnote"><i class="ico link"></i> przy właściwości wystawia ją jako pole kontrolne: operator Trio wpisze tu wartość na stronie. <b>[[tekst]]</b> w tekście = wyróżnienie.</div>`}`;
 
   if (msel.length > 1) ruch = dane = html`<div class="dim pnote">Ruch, warianty i pola kontrolne ustawia się dla jednego elementu – zaznacz jeden (klik na kanwie albo w drzewie).</div>`;

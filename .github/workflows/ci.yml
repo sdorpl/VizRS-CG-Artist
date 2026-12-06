@@ -42,6 +42,9 @@ jobs:
         run: tools/sync-cg.sh --check cg
       - name: Słowniki języków interfejsu
         run: sh tools/i18n-check.sh
+      # wygląd komponentów rdzenia tylko w vizrs-ui.css (zasada Z14, sdorpl/VizRS PLAN-ui U7)
+      - name: Spójność UI (bramka komponentów rdzenia)
+        run: node tools/ui-gate.mjs web
       - name: Wersja CG System dla zasad pakietu
         id: zasady
         run: echo "ref=$(cat docs/ZASADY_CG_SYSTEM)" >> "$GITHUB_OUTPUT"

@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **UI consistency gate in CI (sdorpl/VizRS PLAN-ui U7):** `tools/ui-gate.mjs` from VizRS CG System checks that the editor's styles leave the look of core components to `vizrs-ui.css`; control-field pills are now the core `.pill.info`, docked panels and the anchor grid are documented exceptions.
+
 - **Shared toast and context menu (sdorpl/VizRS PLAN-ui U5):** editor messages use the suite's `toast.js` (a hidden message no longer sits over the timeline) and the canvas, tree and timeline menus open through `menu.js` (one menu at a time, kept inside the window, closed by a click elsewhere, Esc or leaving the window). Modules and `vizrs-ui.css` from VizRS CG System (broadcast command buttons `button.cmd` in the core).
 
 ## 26.12.9 (2026-12-06)
