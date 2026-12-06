@@ -4,13 +4,23 @@
 // most okna (pytanie przy zamykaniu, plik od okna), osobne instancje okien i wspólny schowek, wzajemną blokadę katalogu z `vizrs`,
 // dołączanie do `vizrs` na tym samym katalogu, okno „Połącz z serwerem” (token, zapis, praca lokalna) i to,
 // że strona nie przełącza okna na inny adres. `vizrs` jest potrzebny tylko w krokach z serwerem.
-// Otwiera na kilka sekund widoczne okna (w CI: xvfb-run). Katalogi użytkownika (konfiguracja, stan, wpis .desktop,
+// Otwiera na kilka sekund okna – na Linuksie na ekranie wirtualnym xvfb-run (jak w CI; VIZRS_E2E_DESKTOP=1 – na pulpicie). Katalogi użytkownika (konfiguracja, stan, wpis .desktop,
 // gniazdo instancji) są w katalogu tymczasowym – test nie rusza danych użytkownika.
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+// Linux: domyślnie na ekranie wirtualnym (xvfb-run, jak w CI). Okno testu na pulpicie (zwłaszcza Wayland) bywa niewidoczne
+// albo zasłonięte – WebKit nie woła wtedy requestAnimationFrame, więc nakładki kanwy (ramka zaznaczenia, pasek wyrównania,
+// ostrzeżenie o nachodzeniu) nie odświeżają się i sondy dają fałszywe błędy. VIZRS_E2E_DESKTOP=1 – okna na pulpicie; w CI (CI=…) xvfb-run daje workflow.
+if (process.platform === 'linux' && !process.env.CI && !process.env.VIZRS_E2E_XVFB && !process.env.VIZRS_E2E_DESKTOP
+  && spawnSync('sh', ['-c', 'command -v xvfb-run && command -v dbus-run-session'], { stdio: 'ignore' }).status === 0) {
+  const env = { ...process.env, VIZRS_E2E_XVFB: '1' };
+  delete env.WAYLAND_DISPLAY;
+  const r = spawnSync('dbus-run-session', ['--', 'xvfb-run', '-a', '-s', '-screen 0 1920x1080x24', process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit', env });
+  process.exit(r.status ?? 1);
+}
 // okna w teście po polsku (lang.rs: VIZRS_LANG wygrywa z językiem systemu, a CI ma en-US); dziedziczą je procesy potomne
 process.env.VIZRS_LANG = 'pl';
 

@@ -312,7 +312,7 @@ node tests/e2e/smoke.js ŚCIEŻKA-DO-PROGRAMU
 ```
 Sprawdza uruchomienie, magazyn lokalny, zapis sceny, przekazanie pliku od okna i zwolnienie blokady.
 
-Test w działaniu (22/22, widoczne okna na kilka sekund; bez ekranu: `xvfb-run`):
+Test w działaniu (okna na kilka sekund; na Linuksie test sam uruchamia się na ekranie wirtualnym `xvfb-run` z `dbus-run-session`, jak w CI – okno zasłonięte na pulpicie, zwłaszcza na Waylandzie, nie odświeża nakładek kanwy (WebKit wstrzymuje `requestAnimationFrame`) i sondy dawały fałszywe błędy; `VIZRS_E2E_DESKTOP=1` – okna na pulpicie):
 
 ```bash
 node tests/e2e/okno.js [ścieżka-do-vizrs] [ścieżka-do-vizrs-cg-artist]
