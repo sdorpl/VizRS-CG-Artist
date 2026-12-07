@@ -22,7 +22,9 @@ fs.writeFileSync(probe, `(async () => {
   const r = { title: document.title, conn: document.querySelector('#conn')?.textContent, ua: navigator.userAgent };
   r.mode = (await (await fetch('/api/state')).json()).mode;
   window.__vizrsCmd('save'); await sleep(1000);
-  r.scenes = (await (await fetch('/api/show')).json()).scenes.length;
+  const show = await (await fetch('/api/show')).json();
+  r.scenes = show.scenes.length;
+  r.native = await (await fetch('/api/native', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scenes: show.scenes }) })).json();
   window.__vizrsFile.begin('kropka.png'); window.__vizrsFile.chunk(btoa('nie-obraz-ale-plik')); window.__vizrsFile.end();
   await sleep(1000);
   r.assets = (await (await fetch('/api/assets')).json()).map((a) => a.name);
@@ -35,6 +37,7 @@ let fail = 0;
 const ok = (c, m, i) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c ? '' : ' → ' + JSON.stringify(i))); if (!c) fail++; };
 ok(r && r.conn === 'połączono' && r.mode === 'local', 'strona z magazynu lokalnego, połączona', r || { status: p.status, signal: p.signal, stderr: (p.stderr || '').slice(-1500) });
 ok(r && r.scenes === 1 && fs.existsSync(path.join(data, 'show.json')), 'zapis sceny do show.json', r);
+ok(r && r.native?.total === 1 && typeof r.native.scenes?.[0]?.native === 'boolean' && typeof r.native.native === 'number' && r.native.fonts === 'window' && r.native.cg, '„pójdzie natywnie?” – POST /api/native dla sceny z show', r && r.native);
 ok(r && r.assets?.includes('kropka.png') && fs.existsSync(path.join(data, 'assets', 'kropka.png')), 'plik od okna w assets/', r);
 // magazyn (osobny proces) zwalnia katalog VIZRS_STORE_IDLE s po ostatnim oknie
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

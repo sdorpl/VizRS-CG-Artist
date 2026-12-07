@@ -344,6 +344,7 @@ który podaje stronę z binarki (`web/`) i jako pośrednik (`src/local.rs`: `pro
 | `GET /health` | `instance` blokady – bez sekretu (sprawdza go `vizrs`) |
 | `GET/PUT /native/clip` | schowek elementów wspólny dla okien (instancji; także w pośredniku): plik `artist-clip.json` w katalogu stanu, obiekt JSON z listą `nodes`, do 16 MB (więcej → 413, inny kształt → 400); `GET` pustego albo uszkodzonego – `null` |
 | `GET /api/deploy/servers`, `POST /api/deploy/check`, `POST /api/deploy` | wysyłka scen na serwer (§13) |
+| `POST /api/native` | „pójdzie natywnie?” (S22, `src/native.rs`; także w pośredniku – odpowiada okno, nie serwer): treść `{"scenes":[…]}` (scena albo całe show, do 1000 scen; inny kształt → 400), odpowiedź `{"cg", "fonts", "native", "total", "scenes":[{"id", "name", "native", "issues"}]}`. Sprawdzenie to `vizrs_model::native::check_scene` z VizRS CG System w wersji `cg` – ta sama lista braków co `vizrs-render check` (powód: `node`, `label`, `kind` – `motion|image|ticker|font`, `slot` – część ruchu, `arg`). Rodziny fontów: przy pracy na serwerze z jego `GET /api/fonts` (`"fonts":"server"`), lokalnie albo gdy serwer jej nie poda – fonty pakietu wbudowane w okno (`"fonts":"window"`) |
 
 - **Dostęp tylko z okna:** jednorazowy sekret (24 bajty generowane przez `getrandom`) w adresie strony (`?token=`) zamienia się
   w ciasteczko `HttpOnly; SameSite=Strict`; bez niego 401. Pośrednik okna do magazynu w osobnym procesie podaje sekret magazynu

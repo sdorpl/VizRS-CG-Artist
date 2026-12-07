@@ -18,6 +18,7 @@ mod ipc;
 mod lang;
 mod local;
 mod menu;
+mod native;
 mod paths;
 mod scale;
 mod screen;

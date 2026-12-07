@@ -4,6 +4,7 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **"Will it go native?" check (plan PLAN-kanal-natywny, KN2):** `POST /api/native` in the window (local store and server proxy) tells for a scene or the whole show which scenes the VizRS CG Playout channel draws with the native renderer and which go through Chromium, and why (node, kind, motion part, name) – the same check as `vizrs-render check`, from `vizrs-model`. Font families come from the server's `/api/fonts` when working on a server, otherwise from the fonts built into the window. The editor shows it from KN3 on. Requires VizRS CG System 26.12.9 (`vizrs-model` tag).
 - **Timeline alert when OUT cannot play:** when the scene has animation (Motion presets or keyframes) but no stop point before its end, a warning pill next to the scene length says the OUT animation will not play (or that the last stop sits at the end of the scene). Clicking it places a stop point after the entrance and fits the scene length to the exit, like "Fit stop and length" in the Motion tab; for keyframe-only scenes it explains how to add a stop.
 
 ## 26.12.10 (2026-12-06)

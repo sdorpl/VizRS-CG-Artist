@@ -222,6 +222,38 @@ fn query_string(req: &Request) -> String {
     }
 }
 
+/// `POST /api/native` – „pójdzie natywnie?” (`crate::native`). Rodziny fontów: przy pracy na serwerze z jego
+/// `GET /api/fonts` (to, co dostanie renderer kanału); serwer bez tej trasy albo niedostępny – fonty okna.
+fn native_api(req: &Request, remote: Option<&Remote>) -> Response {
+    if req.method != "POST" {
+        return Response::err(405, "niedozwolona metoda");
+    }
+    let server = remote.and_then(|r| {
+        let rep = crate::client::request(
+            &r.url,
+            "GET",
+            "/api/fonts",
+            r.token.as_deref(),
+            None,
+            1 << 20,
+            std::time::Duration::from_secs(10),
+        )
+        .ok()
+        .filter(|rep| rep.status == 200)?;
+        crate::native::server_families(&rep.json().ok()?)
+    });
+    let (families, fonts) = match server {
+        Some(f) => (f, crate::native::Fonts::Server),
+        None => (
+            crate::native::window_families(),
+            crate::native::Fonts::Window,
+        ),
+    };
+    res(crate::native::check(&req.body, &families, fonts), |v| {
+        Response::json(&v)
+    })
+}
+
 /// Pośrednik do serwera `vizrs`: strona z binarki, reszta do serwera z tokenem okna.
 fn proxy(r: &Remote, req: &Request) -> Response {
     let m = req.method.as_str();
@@ -245,6 +277,9 @@ fn proxy(r: &Remote, req: &Request) -> Response {
     }
     if m == "GET" && !api {
         return page(req);
+    }
+    if s == ["api", "native"] {
+        return native_api(req, Some(r));
     }
     if !api {
         return Response::err(405, "niedozwolona metoda");
@@ -318,6 +353,9 @@ fn route(st: &State, req: &Request) -> Response {
     }
     if s.first() != Some(&"api") {
         return Response::err(405, "niedozwolona metoda");
+    }
+    if s == ["api", "native"] {
+        return native_api(req, None);
     }
     let Ok(store) = store_m.lock() else {
         return Response::err(500, "magazyn niedostępny");
@@ -798,6 +836,36 @@ mod tests {
             closed,
             "port {addr} dalej nasłuchuje po zamknięciu pośrednika"
         );
+    }
+
+    #[test]
+    fn pojdzie_natywnie_z_fontami_okna_gdy_serwer_milczy() {
+        let req = |m: &str, body: &str| Request {
+            method: m.into(),
+            path: "/api/native".into(),
+            query: vec![],
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        };
+        let dead = Remote {
+            url: "http://127.0.0.1:9".into(),
+            token: None,
+        };
+        let body = r#"{"scenes":[{"id":"s","nodes":[{"id":"t","type":"text"}]}]}"#;
+        for remote in [None, Some(&dead)] {
+            let r = native_api(&req("POST", body), remote);
+            assert_eq!(r.status, 200);
+            let crate::http::Body::Bytes(b) = r.body else {
+                panic!("odpowiedź bez treści")
+            };
+            let v: Value = serde_json::from_slice(&b).unwrap();
+            assert_eq!(
+                (v["fonts"].as_str(), v["native"].as_u64()),
+                (Some("window"), Some(1))
+            );
+        }
+        assert_eq!(native_api(&req("GET", ""), None).status, 405);
+        assert_eq!(native_api(&req("POST", "{}"), None).status, 400);
     }
 
     #[test]

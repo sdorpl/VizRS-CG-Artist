@@ -13,6 +13,7 @@ Co gdzie leży w repozytorium (wyjęte z `CLAUDE.md` 2026-11-28 – czytaj na ż
 | `src/ipc.rs` | komenda `ipc` (komunikaty z białej listy `bridge`), komunikaty okna połączenia i sprawdzenie serwera, przekazywanie plików do strony |
 | `src/bridge.rs` | most strona → okno: biała lista komunikatów `app:`, limity, ścieżka kopii roboczej, base64 |
 | `src/connect.rs` | okno „Połącz z serwerem”: wbudowana strona, `connections.json`, normalizacja adresu, sprawdzenie serwera |
+| `src/native.rs` | „pójdzie natywnie?” (S22): `POST /api/native` – sprawdzenie scen `vizrs_model::native`, rodziny fontów okna i serwera |
 | `src/local.rs` | magazyn lokalny i serwer strony okna (pośrednik): serwer na `127.0.0.1`, trasy API, blokady scen, schowek `/native/clip`, sekret, `Host`/`Origin`, `/events`, blokada `.vizrs.lock` |
 | `src/store.rs` | `show.json` (rewizje, konflikty, kopie `kopie/`), `assets/`, `animpresets.json`; tylko sceny |
 | `src/http.rs` | minimalny serwer HTTP/1.1 (`std`): parsowanie z limitami, odpowiedzi, strumień zdarzeń |
