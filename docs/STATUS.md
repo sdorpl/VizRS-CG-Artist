@@ -5,15 +5,14 @@
 > **Ostatnia aktualizacja:** 2026-12-07
 
 ## Bieżący etap
-**Wydanie 26.12.10** (2026-12-06); w `main` po nim – alert na osi czasu, gdy animacja OUT nie zagra z braku stop pointu (`## Unreleased`). Historia wydań – [CHANGELOG.md](../CHANGELOG.md).
+**Wydanie 26.12.11** (2026-12-07): „Pójdzie natywnie?” (S22, KN1–KN4) – pigułka na pasku stanu, znaczek na liście scen i okienko z powodami, trasa okna `POST /api/native` (`vizrs-model` z VizRS CG System 26.12.9); alert na osi czasu, gdy animacja OUT nie zagra z braku stop pointu. 26.12.10 (2026-12-06): wspólne moduły `toast.js` i `menu.js`, bramka spójności UI. Historia wydań – [CHANGELOG.md](../CHANGELOG.md).
 
 Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri 2 (Linux, Windows, macOS) od 0.3.0 (2026-11-07). Plan źródłowy: `../VizRS CG System/docs/plany/PLAN-artist-osobny.md`. Plany strony Artist – [docs/README.md](README.md) (otwarte i zamknięte osobno); numeracja wydań rok.miesiąc.rewizja; wersje sąsiadów – `ZGODNOSC.md` w [sdorpl/VizRS](https://github.com/sdorpl/VizRS/blob/main/ZGODNOSC.md).
 
 ## Następne zadanie
 Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan.
 
-1. **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): KN1 wydane w VizRS CG System 26.12.9, KN2 i KN3 zrobione (trasa `POST /api/native`, pigułka, znaczek na liście scen, okienko z powodami); opis (KN4) gotowy; zostaje **wydanie Artist** z wierszem w `ZGODNOSC.md`.
-   Przy KN3 (znaczek przy scenie na liście scen) – także **L5**: wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20) – to samo miejsce w UI; połączenie – do decyzji przy KN3.
+1. **L5** – wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20). Miejsce w UI – do decyzji: osobny znaczek albo część pigułki i okienka „Pójdzie natywnie?” (S22, wydane w 26.12.11).
 2. **LUKI #12** – „zapisz serwer bez łączenia” w oknie połączenia (tylko Artist).
 3. **LUKI #8** – przywracanie kopii zapasowej magazynu w oknie (serwer ma już `/api/backups`).
 4. **LUKI #13** – paczki Windows i macOS sprawdzone ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis paczek – osobna decyzja.
@@ -34,7 +33,6 @@ Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md
 
 | Etap | Zakres | Stan |
 |---|---|---|
-| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | KN1 (CG System 26.12.9), KN2, KN3 i opis KN4 zrobione – czeka wydanie Artist |
 | S6 | Import `.cgpack` w Ruście (plan A5 w CG System) | odłożone (2026-12-07) |
 | S10 | Android (opcja, tablet) – PLAN-platformy P6 | odłożone |
 
@@ -62,6 +60,7 @@ Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md
 | S19 | Powiązania (dock) – edytor reguł (cele z listy, krzywa, ostrzeżenie o sumowaniu) i reguła krawędzi (zachowanie, odstęp, powrót, podgląd z danymi strony celu); plan `../VizRS CG System/docs/plany/PLAN-ruch-belek.md` A2, B1–B4 | zrobione – wydanie 26.11.10 |
 | S20 | Logowanie kontem panelu VizRS CG Playout w oknie połączenia (K21 pakietu) | zrobione – wydanie 26.11.12 |
 | S21 | Wydanie z bramką CI (`release.yml` → `ci.yml`, paczki z joba `build`) | zrobione – wydanie 26.11.13 |
+| S22 | „Pójdzie natywnie?” – przy scenie: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | zrobione – KN1 w VizRS CG System 26.12.9, KN2–KN4 – wydanie 26.12.11 |
 | – | Plany pakietu po stronie Artist: spójny UI (sdorpl/VizRS `PLAN-ui` U1, U3–U5, U7), wielojęzyczność (`PLAN-i18n` I4) | zrobione – wydania 26.11.16–26.12.10 |
 
 ## Blokery
