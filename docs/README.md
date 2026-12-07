@@ -16,6 +16,7 @@
 | [LUKI.md](LUKI.md) | znane braki, uszeregowane G1 → G2 → G3 |
 | [plany/PLAN-pozycjonowanie-scen.md](plany/PLAN-pozycjonowanie-scen.md) | plan: położenie scen względem siebie – sceny odniesienia, przyciąganie, dosuwanie, powiązania (dock) z podglądu; P1–P4 zrobione |
 | [plany/PLAN-edycja-na-kanwie.md](plany/PLAN-edycja-na-kanwie.md) | plan: edycja na kanwie – ramka zaznaczenia, edycja wielu, uchwyty, wyrównanie, menu kontekstowe, tekst w miejscu; K1–K5 zrobione |
+| [plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md) | plan: przy scenie – czy w kanale pójdzie natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model`; N1–N4 czekają na decyzje |
 | [plany/PLAN-platformy.md](plany/PLAN-platformy.md) | plan: Windows i macOS – wdrożone na Tauri 2 (0.3.0), Android (P6) później |
 | [plany/RAPORT-tauri.md](plany/RAPORT-tauri.md) | raport z prototypu na Tauri 2: wyniki na Linuksie, obejścia, plan przejścia (wykonany 2026-11-07) |
 | [plany/RAPORT-qt.md](plany/RAPORT-qt.md) | raport: czy Qt ułatwi Windows/macOS/Android (nie – porównanie z wry/Tauri 2) |

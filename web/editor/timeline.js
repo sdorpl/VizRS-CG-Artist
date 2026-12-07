@@ -19,6 +19,20 @@ import { showReport } from './scenes.js';
 export const tlFold = new Set();
 // stałe teksty wstawek warunkowych ${…} (ekstraktor przekładów czyta tylko napisy i szablony najwyższego poziomu)
 const PZ = '+ preset', MIXED = '— różne —';
+// alert braku miejsca na OUT (stały tekst – ekstraktor przekładów czyta tylko napisy najwyższego poziomu)
+const SW_NONE = 'Brak stop pointu – animacja OUT nie zagra', SW_END = 'Ostatni stop na końcu sceny – brak miejsca na OUT';
+const SW_FIT = 'Wyjście (OUT) gra od ostatniego stop pointu do końca sceny. Klik: stop point po wejściu i długość sceny = stop + wyjście (jak „Dopasuj” w zakładce Ruch)';
+const SW_KEYS = 'Wyjście (OUT) gra od ostatniego stop pointu do końca sceny. Ustaw głowicę na końcu wejścia i kliknij „＋ Stop”';
+/** Alert na pasku osi czasu: scena ma animację, a nie ma stop pointu przed końcem – Take zagra całość, OUT nie ma czego grać. */
+function renderStopWarn(nodes) {
+  const el = $('#stopWarn'); if (!el) return;
+  const anim = nodes.some((n) => hasMotion(n) || keyProps(n).length), presets = nodes.some(hasMotion);
+  el.hidden = !anim || Number.isFinite(outStartOf());
+  if (el.hidden) return;
+  el.textContent = scene.stops.length ? SW_END : SW_NONE;
+  el.title = presets ? SW_FIT : SW_KEYS;
+  el.onclick = () => (presets ? fitMotionTiming() : toast(SW_KEYS));
+}
 // linia przyciągnięcia przeciąganego klucza (czas w s albo null) – rysuje ją renderTimeline
 let tlSnap = null;
 export function setTlSnap(v) { tlSnap = v; }
@@ -122,6 +136,7 @@ export function renderTimeline() {
   setHtml($('#tl'), h);
   $('#tl').scrollLeft = sl;
   $('#dur').value = scene.duration;
+  renderStopWarn(nodes);
   renderKeyEd();
 }
 /** Elementy, których dotyczą narzędzia sekwencji: dzieci zaznaczonej grupy, rodzeństwo zaznaczonego elementu albo scena. */

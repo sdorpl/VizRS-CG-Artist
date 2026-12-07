@@ -115,7 +115,10 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     // ---- długość sceny i stop point
     await p.fill('#dur', '2'); await p.locator('#dur').dispatchEvent('change');
     await p.fill('#tc', '1'); await p.locator('#tc').dispatchEvent('change');
+    const noStops = await p.evaluate(async () => { const C = await import('/editor/core.js'), T = await import('/editor/timeline.js'); const old = C.scene.stops; C.scene.stops = []; T.renderTimeline(); const v = !document.querySelector('#stopWarn').hidden; C.scene.stops = old; T.renderTimeline(); return v; });
+    ok(noStops, 'oś czasu: alert braku stop pointu przy animacji (OUT nie zagra)');
     await p.click('#addStop');
+    ok(!(await p.isVisible('#stopWarn')), 'oś czasu: alert znika po dodaniu stop pointu przed końcem sceny');
 
     // ---- kolejność w drzewie, usunięcie i cofnięcie
     await p.click(`#tree .item[data-id="${newId}"]`);

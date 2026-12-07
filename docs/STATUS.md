@@ -33,6 +33,7 @@ Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri
 | S18 | Paczki `.cgpack`: plan importu (okno `pack-ui.js`, decyzja przy scenie w innej wersji / o zajętej nazwie), tożsamość sceny po `id`, stany wysyłki jak w planie, wspólne wektory reguł plików (`../VizRS CG System/docs/plany/PLAN-przenoszenie.md`) | zrobione – wydanie 26.11.9 |
 | S17 | Niezawodność okna na Linuksie z NVIDIA (Skia na CPU, przeładowanie po awarii strony), przełączenie serwera nawigacją okna, zamykanie pośrednika | zrobione – wydanie 26.11.8 |
 | S16 | Jedna oś czasu (plan `../VizRS CG System/docs/plany/PLAN-jeden-ruch.md`, J1–J4 + maska warstwy J5) i rozmiar okna przy skalowaniu ułamkowym (`src/screen.rs`) | zrobione – wydania 26.11.6–26.11.7 |
+| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, N1–N4) | plan – czeka na decyzje D1–D4 |
 
 ## Następne zadanie
 - **Spójny UI (sdorpl/VizRS PLAN-ui):** U4 wydane w 26.12.9, U5 i U7 – w 26.12.10; plan zamknięty po stronie Artist (nowe wspólne elementy – z kopią rdzenia).
@@ -40,6 +41,7 @@ Plany strony Artist (P1–P4 pozycjonowania, K1–K5 edycji na kanwie, J1–J5 j
 - **S6 / A5** – import `.cgpack` w Ruście: czeka na decyzję (zależność ZIP/deflate albo własny kod).
 - **Paczki Windows i macOS** – sprawdzić ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis – LUKI #13.
 - **Luki G2/G3** – [LUKI.md](LUKI.md): przywracanie kopii w oknie (#8), wysyłka zmienionego zasobu o tej samej nazwie (#11), „zapisz serwer bez łączenia” (#12).
+- **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): decyzje D1–D4, potem N1 w VizRS CG System.
 - **Do decyzji:** `/artist` w serwerze ze strony z wydań Artist zamiast zamrożonej (PLAN-artist-osobny §7 pkt 2); usunięcie `/artist` z serwera – T3, wydanie 3.0 CG System.
 
 ## Blokery
