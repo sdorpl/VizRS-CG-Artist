@@ -11,6 +11,7 @@ import { buildRefs, queueGuides } from './refs.js';
 import { endTextEdit, txEd } from './handles.js';
 import { dockPlay, dockPv, setDockPv } from './dock.js';
 import { native } from './main.js';
+import { refreshNative, sceneMark } from './native-check.js';
 
 // deklaracje funkcji (nie stałe): moduły z cyklu importów mogą ich użyć, zanim core.js się wykona
 export function $(s, r = document) { return r.querySelector(s); }
@@ -208,7 +209,7 @@ export async function load() {
   if (s) openScene(s); else newScene('Nowa scena');
 }
 export function renderSceneSel() {
-  setHtml($('#sceneSel'), scenes.map((s) => html`<option value="${s.id}" ${scene && s.id === scene.id ? 'selected' : ''} translate="no">${s.name}  ·  ${s.layer || 'main'}</option>`));
+  setHtml($('#sceneSel'), scenes.map((s) => html`<option value="${s.id}" ${scene && s.id === scene.id ? 'selected' : ''} translate="no">${s.name}  ·  ${s.layer || 'main'}${sceneMark(s)}</option>`));
 }
 let who = '';
 let lockedScene = null, lockedByOther = null;
@@ -232,6 +233,7 @@ export function openScene(s) {
   buildRefs();
   history.replaceState(null, '', '?scene=' + encodeURIComponent(s.id));
   resetView(); renderAll();
+  refreshNative();
   // jak w Viz: edycja zaczyna się w pierwszym stop poincie (grafika widoczna)
   setTime([...scene.stops].sort((a, b) => a - b)[0] ?? 0);
 }
@@ -256,6 +258,7 @@ export async function save(force) {
     const i = scenes.findIndex((s) => s.id === saved.id);
     if (i >= 0) scenes[i] = saved; else scenes.push(saved);
     setDirty(false); renderSceneSel(); toast('Zapisano scenę „' + scene.name + '”');
+    refreshNative(); // „pójdzie natywnie?” – po zapisie, nie przy każdej zmianie
     native.clearDraft(); native.sync();
     return true;
   } catch (e) {

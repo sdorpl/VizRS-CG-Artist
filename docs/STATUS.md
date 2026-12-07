@@ -12,7 +12,7 @@ Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri
 ## Następne zadanie
 Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan.
 
-1. **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): KN1 wydane w VizRS CG System 26.12.9, KN2 zrobione (trasa `POST /api/native`, `vizrs-model` 26.12.9); następny **KN3** – znaczek przy scenie, pigułka, okienko z powodami.
+1. **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): KN1 wydane w VizRS CG System 26.12.9, KN2 i KN3 zrobione (trasa `POST /api/native`, pigułka, znaczek na liście scen, okienko z powodami); następny **KN4** – instrukcje użytkownika, `STYKI.md` w centrum, wydanie Artist.
    Przy KN3 (znaczek przy scenie na liście scen) – także **L5**: wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20) – to samo miejsce w UI; połączenie – do decyzji przy KN3.
 2. **LUKI #12** – „zapisz serwer bez łączenia” w oknie połączenia (tylko Artist).
 3. **LUKI #8** – przywracanie kopii zapasowej magazynu w oknie (serwer ma już `/api/backups`).
@@ -34,7 +34,7 @@ Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md
 
 | Etap | Zakres | Stan |
 |---|---|---|
-| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | KN1 (CG System 26.12.9) i KN2 zrobione – dalej KN3 |
+| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | KN1 (CG System 26.12.9), KN2, KN3 zrobione – dalej KN4 |
 | S6 | Import `.cgpack` w Ruście (plan A5 w CG System) | odłożone (2026-12-07) |
 | S10 | Android (opcja, tablet) – PLAN-platformy P6 | odłożone |
 

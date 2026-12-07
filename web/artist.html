@@ -10,6 +10,12 @@
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/native.css">
 <style>
+  /* „Pójdzie natywnie?” (editor/native-check.js) – tylko układ; wygląd z komponentów rdzenia */
+  .nc-dialog { width: min(680px, 100%); }
+  .nc-dialog .list { max-height: 40vh; overflow: auto; }
+  .nc-dialog .nc-node { font-weight: 600; min-width: 110px; }
+  .nc-dialog .nc-scene { padding: 8px 10px 2px; font-weight: 600; }
+  #nativePill { flex: none; cursor: pointer; }
   :root { --logo: url(/artist-icon.svg) center / cover no-repeat; }
   body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   #main { flex: 1; display: grid; grid-template-columns: var(--lv, var(--l, 270px)) var(--glv, 4px) minmax(240px, 1fr) var(--grv, 4px) var(--rv, var(--r, 350px)); grid-template-rows: minmax(160px, 1fr) var(--gtv, 4px) var(--tv, var(--t, 260px)); min-height: 0; background: var(--bg-deep); }
@@ -445,7 +451,7 @@
     <div id="tl"></div>
   </section>
 </div>
-<footer class="statusbar" id="statusbar"><span class="hint" id="hint"></span></footer>
+<footer class="statusbar" id="statusbar"><button id="nativePill" class="pill" hidden></button><span class="hint" id="hint"></span></footer>
 <datalist id="fontlist"></datalist>
 <datalist id="nodelist"></datalist>
 <datalist id="layerlist"><option>back</option><option>main</option><option>front</option></datalist>

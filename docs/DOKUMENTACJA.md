@@ -96,9 +96,18 @@ Błędne argumenty: komunikat na stderr, kod wyjścia 1.
 |---|---|
 | Plik | Nowe okno (CmdOrCtrl+Shift+N) · Nowa scena · Importuj… (CmdOrCtrl+O) · Zapisz (Ctrl+S) · Eksportuj scenę (.cgpack)… · Paczka .cgpack… · Wyślij na serwer… · Połącz z serwerem… (CmdOrCtrl+Shift+K) · Zamknij okno (CmdOrCtrl+W) · Zakończ (Linux: Ctrl+Q; Windows: bez skrótu – Alt+F4 zamyka okno) |
 | Edycja | Cofnij (Ctrl+Z) · Ponów (Ctrl+Y) · Duplikuj (Ctrl+D) · Usuń (Delete) |
-| Widok | Dopasuj kanwę (Shift+1) · Kanwa 100% (Shift+2) · Kanwa do zaznaczenia (Shift+3) · Panel drzewa (Ctrl+1) · Panel właściwości (Ctrl+2) · Oś czasu (Ctrl+3) · Tylko kanwa (Tab) · Powiększ interfejs (CmdOrCtrl+=) · Pomniejsz interfejs (CmdOrCtrl+−) · Interfejs 100% (CmdOrCtrl+0) · Język · Language · Wczytaj ponownie (F5; przy niezapisanych zmianach najpierw pytanie) · Pełny ekran (F11) · Narzędzia deweloperskie (tylko z `VIZRS_DEVTOOLS=1`) |
+| Widok | Dopasuj kanwę (Shift+1) · Kanwa 100% (Shift+2) · Kanwa do zaznaczenia (Shift+3) · Panel drzewa (Ctrl+1) · Panel właściwości (Ctrl+2) · Oś czasu (Ctrl+3) · Tylko kanwa (Tab) · Znaczki „Pójdzie natywnie?” (włącza / wyłącza, §4.1) · Powiększ interfejs (CmdOrCtrl+=) · Pomniejsz interfejs (CmdOrCtrl+−) · Interfejs 100% (CmdOrCtrl+0) · Język · Language · Wczytaj ponownie (F5; przy niezapisanych zmianach najpierw pytanie) · Pełny ekran (F11) · Narzędzia deweloperskie (tylko z `VIZRS_DEVTOOLS=1`) |
 | Scena | Odtwórz / zatrzymaj (Spacja) · Dodaj marker (M) |
 | Pomoc | Pokaż logi · Otwórz katalog danych · Sprawdź aktualizacje · O programie |
+
+### 4.1. „Pójdzie natywnie?” – scena w kanale natywnie czy przez Chromium
+
+Kanał VizRS CG Playout (`renderer: auto`) rysuje scenę rendererem natywnym `vizrs-render` (CPU, ułamek kosztu), gdy obsługuje on wszystko w scenie; inaczej przez Chromium. Artist pokazuje to przy scenie (plan `plany/PLAN-kanal-natywny.md`, S22; `web/editor/native-check.js`):
+- **Pigułka na pasku stanu** dla otwartej sceny: „natywnie” (zielona) albo „Chromium (n)” (pomarańczowa, n – liczba powodów). Klik otwiera okienko.
+- **Lista scen** (górny pasek): przy scenie, która pójdzie przez Chromium, dopisek „▲ Chromium (n)”.
+- **Okienko „Pójdzie natywnie?”**: powody dla bieżącej sceny (element i powód: preset ruchu wejścia/wyjścia, efekt tekstu, pętla uwagi, efekt tła, obraz w formacie innym niż PNG/JPEG/WebP, ticker w nieobsłużonym trybie, font spoza fontów kanału) i całe show („n/m scen natywnie”) z powodami pozostałych scen; klik w powód zaznacza element (w innej scenie – najpierw ją otwiera, z pytaniem o niezapisane zmiany). Podaje wersję VizRS CG System, według której sprawdza, i źródło fontów.
+- **Kiedy:** po otwarciu i po zapisie sceny – wynik dotyczy wersji zapisanej (przy niezapisanych zmianach okienko o tym uprzedza). Sprawdza okno (`POST /api/native`, §12), bez sieci przy pracy lokalnej.
+- **Wyłączenie:** Widok → Znaczki „Pójdzie natywnie?” (zapamiętywane w stronie, `localStorage` `vizrs.nativeCheck`). Scena przez Chromium nie jest błędem – znaczek nie blokuje zapisu ani wysyłki.
 
 Menu trzyma się konwencji systemu:
 - **Windows:** mnemoniki (Alt+P – Plik, Alt+E – Edycja, Alt+W – Widok, Alt+S – Scena, Alt+C – Pomoc); skróty strony w kolumnie skrótów menu (etykieta z tabulatorem, jak w Win32), ciemne menu i pasek tytułu.

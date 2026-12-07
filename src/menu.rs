@@ -21,6 +21,7 @@ pub(crate) const PAGE_CMDS: &[(&str, &str, &str)] = &[
     ("panelR", "Panel właściwości", "Ctrl+2"),
     ("panelT", "Oś czasu", "Ctrl+3"),
     ("canvasOnly", "Tylko kanwa", "Tab"),
+    ("nativeCheck", "Znaczki „Pójdzie natywnie?”", ""),
     ("play", "Odtwórz / zatrzymaj", "Spacja"),
     ("marker", "Dodaj marker", "M"),
 ];
@@ -221,6 +222,7 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         cmd("panelT")?,
         cmd("canvasOnly")?,
     );
+    let native_check = cmd("nativeCheck")?;
     let reload = item("reload", "Wczytaj ponownie", Some("F5"))?;
     let full = item("fullscreen", "Pełny ekran", Some("F11"))?;
     let zin = item("zoom-in", "Powiększ interfejs", Some("CmdOrCtrl+="))?;
@@ -235,8 +237,23 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let language = lang_menu(app)?;
     let s_lang = sep()?;
     let mut view: Vec<&Item> = vec![
-        &fit, &z100, &zsel, &s5, &p_l, &p_r, &p_t, &p_all, &s6, &zin, &zout, &z0, &s7, &language,
-        &s_lang, &reload,
+        &fit,
+        &z100,
+        &zsel,
+        &s5,
+        &p_l,
+        &p_r,
+        &p_t,
+        &p_all,
+        &native_check,
+        &s6,
+        &zin,
+        &zout,
+        &z0,
+        &s7,
+        &language,
+        &s_lang,
+        &reload,
     ];
     // macOS: pełny ekran jest w menu Okno (systemowy, ⌃⌘F)
     if !mac {

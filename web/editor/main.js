@@ -13,6 +13,7 @@ import { init as treedragInit } from './treedrag.js';
 import { init as presetsInit } from './presets.js';
 import { init as scenesInit } from './scenes.js';
 import { init as keyboardInit } from './keyboard.js';
+import { init as nativeCheckInit, toggleNative } from './native-check.js';
 import * as PACK from '/cgpack.js';
 import { connectEvents } from '/renderer.js';
 import { nativeBridge, confirmBox } from '/native.js';
@@ -144,6 +145,7 @@ treedragInit();
 presetsInit();
 scenesInit();
 keyboardInit();
+nativeCheckInit();
 native = nativeBridge({
   state: () => scene && { title: `${dirty ? '● ' : ''}${scene.name} — VizRS Artist`, dirty, undo: undo.length > 0, redo: redo.length > 0, scene: scene.id },
   save: () => save(),
@@ -153,7 +155,7 @@ native = nativeBridge({
     new: click('#bNew'), save: () => save(), export: click('#bExp'), pack: click('#bPack'), deploy: () => deployDialog(),
     undo: doUndo, redo: doRedo, dup: () => treeOp('dup'), del: () => (lastArea === 'timeline' && selKey ? deleteSelKey() : treeOp('del')),
     fit: resetView, z100: zoom100, zsel: zoomSel, marker: () => addMarker(t),
-    panelL: () => togglePanel('l'), panelR: () => togglePanel('r'), panelT: () => togglePanel('t'), canvasOnly,
+    panelL: () => togglePanel('l'), panelR: () => togglePanel('r'), panelT: () => togglePanel('t'), canvasOnly, nativeCheck: toggleNative,
     play: () => { if (player.playing) player.playing = false; else $('#pPlay').click(); },
     file: async (f) => { await loaded; openFile(f); },
     // kopia robocza po awarii: propozycja przy otwarciu sceny

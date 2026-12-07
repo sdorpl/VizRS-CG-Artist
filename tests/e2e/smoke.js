@@ -28,6 +28,14 @@ fs.writeFileSync(probe, `(async () => {
   window.__vizrsFile.begin('kropka.png'); window.__vizrsFile.chunk(btoa('nie-obraz-ale-plik')); window.__vizrsFile.end();
   await sleep(1000);
   r.assets = (await (await fetch('/api/assets')).json()).map((a) => a.name);
+  // „pójdzie natywnie?” (KN3): pigułka po zapisie – preset 3D (flip) przez Chromium, po zmianie na fade natywnie
+  const C = await import('/editor/core.js');
+  const pill = async (re) => { for (let i = 0; i < 50 && !re.test(document.querySelector('#nativePill')?.textContent || ''); i++) await sleep(100); return document.querySelector('#nativePill')?.textContent; };
+  C.scene.nodes.push({ id: 'nc3d', name: 'Belka 3D', type: 'rect', props: { w: 300, h: 80 }, motion: { in: { type: 'flip' } } });
+  C.setDirty(true); await C.save(true);
+  r.pill3d = await pill(/Chromium/);
+  C.locate('nc3d').node.motion.in.type = 'fade'; C.setDirty(true); await C.save(true);
+  r.pillFade = await pill(/natywnie/);
   send('probe:' + JSON.stringify(r));
 })();`);
 const t0 = Date.now();
@@ -38,6 +46,7 @@ const ok = (c, m, i) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c ? '' : ' 
 ok(r && r.conn === 'połączono' && r.mode === 'local', 'strona z magazynu lokalnego, połączona', r || { status: p.status, signal: p.signal, stderr: (p.stderr || '').slice(-1500) });
 ok(r && r.scenes === 1 && fs.existsSync(path.join(data, 'show.json')), 'zapis sceny do show.json', r);
 ok(r && r.native?.total === 1 && typeof r.native.scenes?.[0]?.native === 'boolean' && typeof r.native.native === 'number' && r.native.fonts === 'window' && r.native.cg, '„pójdzie natywnie?” – POST /api/native dla sceny z show', r && r.native);
+ok(r && r.pill3d === 'Chromium (1)' && r.pillFade === 'natywnie', '„pójdzie natywnie?” – pigułka po zapisie: preset 3D → Chromium, fade → natywnie', r && [r.pill3d, r.pillFade]);
 ok(r && r.assets?.includes('kropka.png') && fs.existsSync(path.join(data, 'assets', 'kropka.png')), 'plik od okna w assets/', r);
 // magazyn (osobny proces) zwalnia katalog VIZRS_STORE_IDLE s po ostatnim oknie
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

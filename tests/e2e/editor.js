@@ -412,6 +412,36 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     ok(ap.keys === '0=0 0.5=1 2=1 2.5=0' && JSON.stringify(ap.hold) === '[[2],2.5]', 'preset kluczy: wejście od bieżącego czasu, wyjście od ostatniego stopu (długie trzymanie)', ap);
     ok(ap.mo?.out?.type === 'slide' && !ap.mo.after && JSON.stringify(ap.bare) === '[[0.4],1]', 'preset ruchu: IN/OUT z zakładki Ruch, bez „po węźle”; scena bez stopu dostaje stop po wejściu', ap);
 
+    // ---- „pójdzie natywnie?” (KN3): serwer vizrs nie ma /api/native (to trasa okna, src/native.rs – sprawdza ją test dymny),
+    // więc odpowiedź podstawia test: preset „flip” na wejściu = Chromium. Tu: przeliczenie po zapisie, pigułka, okienko, wybór elementu.
+    await p.route('**/api/native', async (route) => {
+      const { scenes } = JSON.parse(route.request().postData() || '{}');
+      const walk = (ns, out = []) => { for (const n of ns || []) { if (n.motion?.in?.type === 'flip') out.push({ node: n.id, label: n.name || n.id, kind: 'motion', slot: 'in', arg: 'flip' }); walk(n.children, out); } return out; };
+      const list = (scenes || []).map((s) => { const issues = walk(s.nodes); return { id: s.id, name: s.name, native: !issues.length, issues }; });
+      await route.fulfill({ json: { cg: 'test', fonts: 'window', native: list.filter((s) => s.native).length, total: list.length, scenes: list } });
+    });
+    await p.evaluate(async () => {
+      const C = await import('/editor/core.js'), E = await import('/editor/props.js');
+      C.scene.nodes.push({ id: 'nc3d', name: 'Belka 3D', type: 'rect', props: { x: 100, y: 100, w: 300, h: 80 }, motion: { in: { type: 'flip' } } });
+      C.setDirty(true); E.renderAll(); await C.save(true);
+    });
+    await p.waitForFunction(() => /Chromium \(1\)/.test(document.querySelector('#nativePill')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    ok(/Chromium \(1\)/.test(await p.textContent('#nativePill')) && /Chromium \(1\)/.test(await p.evaluate(() => document.querySelector('#sceneSel').selectedOptions[0].textContent)), 'natywnie: po zapisie sceny z presetem 3D – pigułka i lista scen „Chromium (1)”', await p.textContent('#nativePill'));
+    await p.click('#nativePill');
+    await p.waitForSelector('.nc-dialog .nc-issue');
+    const why = await p.textContent('.nc-dialog .nc-issue');
+    ok(/Belka 3D/.test(why) && /Ruch wejścia/.test(why) && /odwrócenie Y/.test(why), 'natywnie: okienko podaje element i powód (preset po polsku)', why);
+    await p.evaluate(async () => { const C = await import('/editor/core.js'); (await import('/editor/tree.js')).select(null); return C.selId; });
+    await p.click('.nc-dialog .nc-issue');
+    ok((await p.locator('.nc-dialog').count()) === 0 && (await p.evaluate(async () => (await import('/editor/core.js')).selId)) === 'nc3d', 'natywnie: klik w powód zamyka okienko i zaznacza element');
+    await p.evaluate(async () => { const C = await import('/editor/core.js'); C.locate('nc3d').node.motion.in.type = 'fade'; C.setDirty(true); await C.save(true); });
+    await p.waitForFunction(() => /natywnie/.test(document.querySelector('#nativePill')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    ok((await p.textContent('#nativePill')) === 'natywnie' && !/Chromium/.test(await p.evaluate(() => document.querySelector('#sceneSel').selectedOptions[0].textContent)), 'natywnie: po zmianie presetu na „fade” – „natywnie”, bez znaczka na liście', await p.textContent('#nativePill'));
+    await p.evaluate(async () => (await import('/editor/native-check.js')).toggleNative());
+    await sleep(200);
+    ok(await p.locator('#nativePill').isHidden(), 'natywnie: wyłączenie w menu Widok chowa pigułkę');
+    await p.evaluate(async () => (await import('/editor/native-check.js')).toggleNative());
+
     ok(errs.length === 0, 'bez błędów JS', errs);
   } catch (e) {
     console.error(e); failures++;
