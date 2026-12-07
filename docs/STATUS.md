@@ -12,12 +12,15 @@ Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri
 ## Następne zadanie
 Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan.
 
-1. **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): decyzje D1–D4 przyjęte (2026-12-07); następny krok **KN1 w VizRS CG System** (`vizrs-model` – `native::check_scene`), razem z resztą N3/N4 z `../VizRS CG System/docs/plany/PLAN-native.md`.
+1. **S22 – „Pójdzie natywnie?”** ([plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md)): KN1 zrobione w `main` VizRS CG System (2026-12-07: `vizrs-model` – `native::check_scene`, renderer z niego korzysta); po wydaniu CG System **KN2** – `vizrs-model` na nowy znacznik, polecenie okna i trasa magazynu.
    Przy KN3 (znaczek przy scenie na liście scen) – także **L5**: wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20) – to samo miejsce w UI; połączenie – do decyzji przy KN3.
 2. **LUKI #12** – „zapisz serwer bez łączenia” w oknie połączenia (tylko Artist).
 3. **LUKI #8** – przywracanie kopii zapasowej magazynu w oknie (serwer ma już `/api/backups`).
 4. **LUKI #13** – paczki Windows i macOS sprawdzone ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis paczek – osobna decyzja.
 5. **LUKI #11** – zmieniony zasób o tej samej nazwie przy wysyłce: zmiana styku (skrót pliku z serwera) po obu stronach.
+6. **LUKI #4** – położenie okna na Waylandzie: system nie podaje położenia, zapamiętany jest tylko rozmiar; do sprawdzenia, co da się zrobić w granicach Waylanda (na X11 działa).
+7. **LUKI #10** – przeniesienie scen zrobionych wcześniej w Artist na serwerze (`~/.local/share/vizrs`) do katalogu okna; dziś obejście `--data` albo paczka `.cgpack`.
+8. **LUKI #5** – paczka Flatpak obok AppImage, `.deb` i `.rpm`.
 
 **Do decyzji:** `/artist` w serwerze ze strony z wydań Artist zamiast zamrożonej (PLAN-artist-osobny §7 pkt 2); usunięcie `/artist` z serwera – T3, wydanie 3.0 CG System.
 
@@ -26,13 +29,12 @@ Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md
 - **S10 / P6** – Android (tablet) – [plany/PLAN-platformy.md](plany/PLAN-platformy.md).
 - **GTK 4 na Linuksie** – sdorpl/VizRS `PLAN-gtk4.md` K2–K5, czeka na wydanie Tauri z GTK 4 (K1 – obserwacja).
 - **Artist na egui** – sdorpl/VizRS `PLAN-appmanager.md` §2, wariant C – dopiero z kompletnym `vizrs-render`.
-- **LUKI #5** (Flatpak), **#4** (położenie okna na Waylandzie – ograniczenie systemu), **#10** (przeniesienie starych scen z katalogu serwera).
 
 ## Etapy otwarte
 
 | Etap | Zakres | Stan |
 |---|---|---|
-| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | decyzje przyjęte – KN1 do zrobienia |
+| S22 | „Pójdzie natywnie?” – przy scenie znaczek: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | KN1 zrobione w `main` CG System (czeka na wydanie) – dalej KN2 |
 | S6 | Import `.cgpack` w Ruście (plan A5 w CG System) | odłożone (2026-12-07) |
 | S10 | Android (opcja, tablet) – PLAN-platformy P6 | odłożone |
 

@@ -27,7 +27,7 @@ Kolejność prac i stan – [STATUS.md](STATUS.md) „Następne zadanie”. Plan
 
 | Dokument | Zawartość |
 |---|---|
-| [plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md) | plan S22: przy scenie – czy w kanale pójdzie natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model`; decyzje D1–D4 przyjęte, KN1–KN4 do zrobienia |
+| [plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md) | plan S22: przy scenie – czy w kanale pójdzie natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model`; KN1 zrobione w `main` CG System (czeka na wydanie), KN2–KN4 do zrobienia |
 | [plany/PLAN-platformy.md](plany/PLAN-platformy.md) | plan: Windows i macOS – wdrożone na Tauri 2 (0.3.0); otwarty tylko P6 (Android) – odłożony |
 
 ### Zamknięte i raporty (historia)
