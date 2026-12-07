@@ -1,6 +1,6 @@
 # PLAN: „Pójdzie natywnie?” – zgodność sceny z rendererem `vizrs-render` w edytorze
 
-> Stan: **plan (2026-12-06), N1–N4 czekają na decyzje z §6.** Etap S22 w [STATUS](../STATUS.md). Zakres: VizRS CG Artist (strona i okno) oraz VizRS CG System (`source/model`, `source/render` – kod sprawdzenia). Powód: analiza „Artist na egui?” z 2026-12-06 (sdorpl/VizRS `PLAN-appmanager.md` §2, wariant C) – mały krok, który od razu przydaje się operatorowi i pokazuje, czego `vizrs-render` jeszcze nie umie.
+> Stan: **decyzje D1–D4 przyjęte (2026-12-07) – propozycje z §6; następny krok KN1 w VizRS CG System.** Etapy oznaczone KN (kanał natywny), żeby nie myliły się z N1–N5 planu `PLAN-native.md` w CG System. Etap S22 w [STATUS](../STATUS.md). Zakres: VizRS CG Artist (strona i okno) oraz VizRS CG System (`source/model`, `source/render` – kod sprawdzenia). Powód: analiza „Artist na egui?” z 2026-12-06 (sdorpl/VizRS `PLAN-appmanager.md` §2, wariant C) – mały krok, który od razu przydaje się operatorowi i pokazuje, czego `vizrs-render` jeszcze nie umie.
 
 ## 1. Problem
 
@@ -29,10 +29,10 @@ Dziś logika jest w `vizrs-render`: `check_scene` (`source/render/src/scene/mod.
 
 | Etap | Repo | Zakres | Gotowe, gdy |
 |---|---|---|---|
-| **N1** | VizRS CG System | `source/model/src/native.rs`: `Issue`, `check_scene`, lista obsługiwanych presetów / efektów / formatów / trybów tickera i `SYSTEM_FAMILIES` przeniesione z `source/render`; `vizrs-render` (`check`, flaga `unsupported` w klatce) korzysta z `vizrs-model`; testy jednostkowe na scenach INFO24 i R7 (wynik identyczny jak przed przeniesieniem); w `PLAN-native.md` zasada „zmiana obsługi w `source/render/` → ta sama w `source/model/src/native.rs`” | `cargo test` w obu workspace'ach, `vizrs-render check` na INFO24/R7 bez zmian w wyjściu; wydanie CG System (znacznik) |
-| **N2** | VizRS CG Artist | `vizrs-model` na nowy znacznik; polecenie okna i trasa magazynu lokalnego (`local.rs` / `http.rs`) zwracają `Issue` dla sceny i całego show; rodziny fontów – wbudowane w renderer (lista z `vizrs-model`) + fonty magazynu (lokalnie) albo serwera (praca na serwerze) | test jednostkowy w Ruście i trasa w teście w działaniu |
-| **N3** | VizRS CG Artist | UI: znaczek przy scenie na liście scen (natywnie / Chromium z liczbą powodów), pigułka w pasku stanu dla otwartej sceny, okienko z powodami – klik zaznacza element; przeliczenie po zapisie sceny (nie przy każdym ruchu myszą); przełącznik w menu Widok (domyślnie włączony); teksty z przekładem w `i18n-en.js`; wygląd z komponentów `vizrs-ui.css` (Z14) | e2e `editor.js`: scena z presetem 3D → „Chromium: … / odwrócenie 3D”, po zmianie presetu → „natywnie”; `i18n-check.sh` zielony |
-| **N4** | VizRS CG Artist, centrum | Opis: DOKUMENTACJA (nowy §), instrukcje użytkownika (`docs/GUIDE*.md` + przekład), CHANGELOG z minimalną wersją CG System; w centrum `STYKI.md` – Artist jako klient sprawdzenia `vizrs-model` (nie styk sieciowy – zależność crate'u) | wydanie Artist, wiersz w `ZGODNOSC.md` |
+| **KN1** | VizRS CG System | `source/model/src/native.rs`: `Issue`, `check_scene`, lista obsługiwanych presetów / efektów / formatów / trybów tickera i `SYSTEM_FAMILIES` przeniesione z `source/render`; `vizrs-render` (`check`, flaga `unsupported` w klatce) korzysta z `vizrs-model`; testy jednostkowe na scenach INFO24 i R7 (wynik identyczny jak przed przeniesieniem); w `PLAN-native.md` zasada „zmiana obsługi w `source/render/` → ta sama w `source/model/src/native.rs`” | `cargo test` w obu workspace'ach, `vizrs-render check` na INFO24/R7 bez zmian w wyjściu; wydanie CG System (znacznik) |
+| **KN2** | VizRS CG Artist | `vizrs-model` na nowy znacznik; polecenie okna i trasa magazynu lokalnego (`local.rs` / `http.rs`) zwracają `Issue` dla sceny i całego show; rodziny fontów – wbudowane w renderer (lista z `vizrs-model`) + fonty magazynu (lokalnie) albo serwera (praca na serwerze) | test jednostkowy w Ruście i trasa w teście w działaniu |
+| **KN3** | VizRS CG Artist | UI: znaczek przy scenie na liście scen (natywnie / Chromium z liczbą powodów), pigułka w pasku stanu dla otwartej sceny, okienko z powodami – klik zaznacza element; przeliczenie po zapisie sceny (nie przy każdym ruchu myszą); przełącznik w menu Widok (domyślnie włączony); teksty z przekładem w `i18n-en.js`; wygląd z komponentów `vizrs-ui.css` (Z14) | e2e `editor.js`: scena z presetem 3D → „Chromium: … / odwrócenie 3D”, po zmianie presetu → „natywnie”; `i18n-check.sh` zielony |
+| **KN4** | VizRS CG Artist, centrum | Opis: DOKUMENTACJA (nowy §), instrukcje użytkownika (`docs/GUIDE*.md` + przekład), CHANGELOG z minimalną wersją CG System; w centrum `STYKI.md` – Artist jako klient sprawdzenia `vizrs-model` (nie styk sieciowy – zależność crate'u) | wydanie Artist, wiersz w `ZGODNOSC.md` |
 
 ## 5. Granice i ryzyka
 
@@ -41,11 +41,11 @@ Dziś logika jest w `vizrs-render`: `check_scene` (`source/render/src/scene/mod.
 - **Fonty:** font z assets węzeł wskazuje nazwą pliku (`renderer.js` rejestruje `FontFace` pod nazwą pliku), więc sprawdzenie uznaje go po rozszerzeniu, bez czytania pliku. Listy rodzin potrzeba tylko dla fontów wskazanych nazwą rodziny (wbudowane w renderer, fonty `/fonts` serwera) – odczyt nazwy rodziny z pliku to dziś `ttf-parser` w rendererze, więc `vizrs-model` dostaje gotową listę (§6 D3).
 - **Scena w Chromium nie jest błędem** – znaczek informuje, nie blokuje zapisu ani wysyłki (zasada 4 PLAN-native: grafika nigdy nie znika z powodu renderera natywnego).
 
-## 6. Decyzje do podjęcia
+## 6. Decyzje
 
-| # | Pytanie | Propozycja |
+| # | Pytanie | Decyzja (2026-12-07: przyjęte propozycje) |
 |---|---|---|
 | D1 | Gdzie logika sprawdzenia | wariant A (`vizrs-model`) |
 | D2 | Czy znaczek widać zawsze, czy tylko w trybie „kanał” | zawsze, z wyłączeniem w menu Widok – większość scen Artist trafia do kanału albo OBS; w OBS informacja jest zbędna, ale nie przeszkadza |
-| D3 | Skąd Artist bierze rodziny fontów wskazanych nazwą rodziny | rodziny wbudowane w renderer – stała w `vizrs-model` (N1); fonty `/fonts` serwera – z listy, którą serwer już podaje stronie; bez parsowania plików w Ruście Artist. Sprawdzić w N1, czy lista `/fonts` zawiera nazwy rodzin |
-| D4 | Czy w N2 sprawdzać też całe show (raport jak `check`: „13/16 scen natywnie”) | tak – w okienku, z listą scen |
+| D3 | Skąd Artist bierze rodziny fontów wskazanych nazwą rodziny | rodziny wbudowane w renderer – stała w `vizrs-model` (KN1); fonty `/fonts` serwera – z listy, którą serwer już podaje stronie; bez parsowania plików w Ruście Artist. Sprawdzić w KN1, czy lista `/fonts` zawiera nazwy rodzin |
+| D4 | Czy w KN2 sprawdzać też całe show (raport jak `check`: „13/16 scen natywnie”) | tak – w okienku, z listą scen |

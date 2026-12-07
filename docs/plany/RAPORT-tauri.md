@@ -1,7 +1,7 @@
 # RAPORT: prototyp VizRS CG Artist na Tauri 2
 
 > 2026-11-07. Prośba użytkownika: prototyp na Tauri; jeśli wypadnie dobrze – rezygnacja z GTK.
-> Stan: Linux sprawdzony, Windows i macOS czekają na pierwszy przebieg CI.
+> Stan: **zamknięty** – rekomendacja wykonana: Artist na Tauri 2 od wydania 0.3.0 (2026-11-07), CI zielone na Linuksie, Windows i macOS. Poniżej – raport z dnia prototypu (historia).
 
 ## Wniosek
 

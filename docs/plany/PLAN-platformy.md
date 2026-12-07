@@ -1,6 +1,6 @@
 # PLAN: VizRS CG Artist na Windows i macOS, później Android
 
-> Stan (2026-11-28): **P1–P5 wdrożone inaczej niż w planie – na Tauri 2** (wydanie 0.3.0, 2026-11-07; paczki Windows i macOS w każdym wydaniu, bez podpisu – LUKI #13); **P6 (Android) – na później**. Sekcje §2–§7 to pierwotny plan z 2026-11-07 (GTK 4 + wry).
+> **Streszczenie (2026-12-07):** Windows i macOS – **zrobione inaczej niż w tym planie, na Tauri 2** (wydanie 0.3.0, 2026-11-07; paczki w każdym wydaniu). Otwarte z tego planu jest tylko **P6 – Android, odłożony bez terminu** (STATUS S10). Ręczne sprawdzenie i podpis paczek Windows / macOS – LUKI #13, nie ten plan. Sekcje §2–§7 to pierwotny, nieaktualny plan z 2026-11-07 (GTK 4 + wry) – zostają jako historia decyzji; aktualna architektura okna – DOKUMENTACJA.
 >
 > Pierwotnie (2026-11-07): zaplanowany, decyzje §7 otwarte. Prośba użytkownika (2026-11-07): wydania Windows i macOS,
 > a kiedyś także Android. Dziś Artist jest tylko na Linuksie (GTK 4 + WebKitGTK 6.0 – na Windows i macOS ich nie ma).
