@@ -12,6 +12,9 @@ Trio (taking graphics to air) and the output for OBS belong to VizRS CG System �
   menus, system "Save As", save prompt on close, crash recovery draft copy, independent windows (several local, others on servers),
   `.cgpack` file associations (and reading legacy `.vizrs.json`), drag-and-drop files, Polish spell-check.
 - Graphic-editor-style editing: marquee selection, multi-element editing, resize and rotation handles, alignment and distribution, context menu, on-canvas text editing, reference scenes and links from preview; animation presets and keyframes on a single timeline – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty) (in Polish).
+- **"Will it go native?"** – the status bar and the scene list show whether the VizRS CG Playout channel will draw a scene with its
+  native renderer (light on the CPU) or through Chromium, and why (e.g. a 3D flip preset, a GIF image, a font outside the channel fonts);
+  a click on a reason selects the element. Checked when a scene is opened or saved, without a server – [DOKUMENTACJA §4.1](docs/DOKUMENTACJA.md#41-pójdzie-natywnie--scena-w-kanale-natywnie-czy-przez-chromium) (in Polish).
 
 ## VizRS Suite
 

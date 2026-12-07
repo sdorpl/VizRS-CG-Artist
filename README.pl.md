@@ -1,4 +1,4 @@
-<!-- translation-source: README.md 655936f7d703 -->
+<!-- translation-source: README.md e5682b4ecc22 -->
 [English](README.md) · **Polski**
 
 # VizRS CG Artist
@@ -13,6 +13,9 @@ Trio (wydawanie na antenę) i wyjście dla OBS należą do VizRS CG System – A
   menu, systemowe „Zapisz jako”, pytanie o zapis przy zamykaniu, kopia robocza po awarii, niezależne okna (kilka lokalnie, inne na serwerach),
   skojarzenia `.cgpack` (i odczyt dawnych `.vizrs.json`), przeciąganie plików, pisownia polska.
 - Edycja jak w programach graficznych: zaznaczanie ramką, edycja wielu elementów naraz, uchwyty rozmiaru i obrotu, wyrównywanie i rozmieszczanie, menu kontekstowe, edycja tekstu na kanwie, sceny odniesienia i powiązania z podglądu; presety ruchu i klucze na jednej osi czasu – [DOKUMENTACJA §4](docs/DOKUMENTACJA.md#4-menu-i-skróty).
+- **„Pójdzie natywnie?”** – pasek stanu i lista scen pokazują, czy kanał VizRS CG Playout narysuje scenę rendererem natywnym
+  (lekko dla procesora), czy przez Chromium, i dlaczego (np. preset z odwróceniem 3D, obraz GIF, font spoza fontów kanału);
+  klik w powód zaznacza element. Sprawdzenie po otwarciu i zapisie sceny, bez serwera – [DOKUMENTACJA §4.1](docs/DOKUMENTACJA.md#41-pójdzie-natywnie--scena-w-kanale-natywnie-czy-przez-chromium).
 
 ## Pakiet VizRS
 
