@@ -4,6 +4,8 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+- **Security:** `serde_json` 1.0.157 – fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (stack overflow when parsing deeply nested JSON); the dependency audit is green again.
+
 ## 26.12.11 (2026-12-07)
 
 - **"Will it go native?" check (plan PLAN-kanal-natywny, KN2):** `POST /api/native` in the window (local store and server proxy) tells for a scene or the whole show which scenes the VizRS CG Playout channel draws with the native renderer and which go through Chromium, and why (node, kind, motion part, name) – the same check as `vizrs-render check`, from `vizrs-model`. Font families come from the server's `/api/fonts` when working on a server, otherwise from the fonts built into the window. Requires VizRS CG System 26.12.9 (`vizrs-model` tag).
