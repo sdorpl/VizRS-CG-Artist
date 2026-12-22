@@ -5,8 +5,10 @@ Entries up to 26.12.4 are in Polish.
 ## Unreleased
 
 - **Security:** `serde_json` 1.0.157 – fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (stack overflow when parsing deeply nested JSON); the dependency audit is green again.
+- **Release of the 26.12.11 changes** (below). The `v26.12.11` tag stayed without a release: GitHub did not provide a macOS arm64 runner, so `release.yml` stopped before publishing.
+- **Weekly release check:** `tools/check-release.sh` (shared by the suite, run by `audit.yml`) fails when the newest version tag has no published GitHub release.
 
-## 26.12.11 (2026-12-07)
+## 26.12.11 (2026-12-07, tag without a release – contents in the next release)
 
 - **"Will it go native?" check (plan PLAN-kanal-natywny, KN2):** `POST /api/native` in the window (local store and server proxy) tells for a scene or the whole show which scenes the VizRS CG Playout channel draws with the native renderer and which go through Chromium, and why (node, kind, motion part, name) – the same check as `vizrs-render check`, from `vizrs-model`. Font families come from the server's `/api/fonts` when working on a server, otherwise from the fonts built into the window. Requires VizRS CG System 26.12.9 (`vizrs-model` tag).
 - **"Will it go native?" in the editor (KN3):** a status-bar pill for the open scene ("native" or "Chromium (n)"), a "▲ Chromium (n)" mark in the scene list and a dialog with the reasons for this scene and the whole show ("n/m scenes native") – clicking a reason selects the element, in another scene after opening it. Recomputed when a scene is opened or saved; View → "Will it go native?" badges turns it off.

@@ -2,17 +2,20 @@
 
 > Aktualizuj w tym samym commicie, który zmienia stan.
 >
-> **Ostatnia aktualizacja:** 2026-12-07
+> **Ostatnia aktualizacja:** 2026-12-22
 
 ## Bieżący etap
-**Wydanie 26.12.11** (2026-12-07): „Pójdzie natywnie?” (S22, KN1–KN4) – pigułka na pasku stanu, znaczek na liście scen i okienko z powodami, trasa okna `POST /api/native` (`vizrs-model` z VizRS CG System 26.12.9); alert na osi czasu, gdy animacja OUT nie zagra z braku stop pointu. 26.12.10 (2026-12-06): wspólne moduły `toast.js` i `menu.js`, bramka spójności UI. Historia wydań – [CHANGELOG.md](../CHANGELOG.md).
+**Ostatnie opublikowane wydanie: 26.12.10** (2026-12-06) – wspólne moduły `toast.js` i `menu.js`, bramka spójności UI. Historia – [CHANGELOG.md](../CHANGELOG.md).
+
+**Gotowe w `main`, nieopublikowane:** znacznik `v26.12.11` (2026-12-07) został bez wydania – GitHub nie przydzielił maszyny macOS arm64, więc `release.yml` nie doszedł do publikacji (testy na pozostałych systemach zielone). Zawiera „Pójdzie natywnie?” (S22, KN2–KN4) i alert na osi czasu, gdy animacja OUT nie zagra z braku stop pointu. Po nim doszła poprawka bezpieczeństwa `serde_json` 1.0.157. Całość ma wyjść w następnym wydaniu (sdorpl/VizRS `PLAN-domkniecie.md` D1).
 
 Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri 2 (Linux, Windows, macOS) od 0.3.0 (2026-11-07). Plan źródłowy: `../VizRS CG System/docs/plany/PLAN-artist-osobny.md`. Plany strony Artist – [docs/README.md](README.md) (otwarte i zamknięte osobno); numeracja wydań rok.miesiąc.rewizja; wersje sąsiadów – `ZGODNOSC.md` w [sdorpl/VizRS](https://github.com/sdorpl/VizRS/blob/main/ZGODNOSC.md).
 
 ## Następne zadanie
-Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan.
+Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan. Kolejność w całym pakiecie – sdorpl/VizRS [PLAN-domkniecie.md](https://github.com/sdorpl/VizRS/blob/main/PLAN-domkniecie.md).
 
-1. **L5** – wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20). Miejsce w UI – do decyzji: osobny znaczek albo część pigułki i okienka „Pójdzie natywnie?” (S22, wydane w 26.12.11).
+0. **Wydanie** z zawartością 26.12.11 i poprawką `serde_json` (wyżej).
+1. **L5** – wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20). Miejsce w UI – do decyzji: osobny znaczek albo część pigułki i okienka „Pójdzie natywnie?” (S22).
 2. **LUKI #12** – „zapisz serwer bez łączenia” w oknie połączenia (tylko Artist).
 3. **LUKI #8** – przywracanie kopii zapasowej magazynu w oknie (serwer ma już `/api/backups`).
 4. **LUKI #13** – paczki Windows i macOS sprawdzone ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis paczek – osobna decyzja.
@@ -60,7 +63,7 @@ Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md
 | S19 | Powiązania (dock) – edytor reguł (cele z listy, krzywa, ostrzeżenie o sumowaniu) i reguła krawędzi (zachowanie, odstęp, powrót, podgląd z danymi strony celu); plan `../VizRS CG System/docs/plany/PLAN-ruch-belek.md` A2, B1–B4 | zrobione – wydanie 26.11.10 |
 | S20 | Logowanie kontem panelu VizRS CG Playout w oknie połączenia (K21 pakietu) | zrobione – wydanie 26.11.12 |
 | S21 | Wydanie z bramką CI (`release.yml` → `ci.yml`, paczki z joba `build`) | zrobione – wydanie 26.11.13 |
-| S22 | „Pójdzie natywnie?” – przy scenie: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | zrobione – KN1 w VizRS CG System 26.12.9, KN2–KN4 – wydanie 26.12.11 |
+| S22 | „Pójdzie natywnie?” – przy scenie: w kanale natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` (plan `plany/PLAN-kanal-natywny.md`, KN1–KN4) | zrobione – KN1 w VizRS CG System 26.12.9, KN2–KN4 w `main` (znacznik 26.12.11 bez wydania) |
 | – | Plany pakietu po stronie Artist: spójny UI (sdorpl/VizRS `PLAN-ui` U1, U3–U5, U7), wielojęzyczność (`PLAN-i18n` I4) | zrobione – wydania 26.11.16–26.12.10 |
 
 ## Blokery

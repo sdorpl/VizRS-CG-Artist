@@ -33,7 +33,7 @@ Kolejność prac i stan – [STATUS.md](STATUS.md) „Następne zadanie”. Plan
 
 | Dokument | Zawartość |
 |---|---|
-| [plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md) | plan S22: przy scenie – czy w kanale pójdzie natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` – zrobiony (KN1 w CG System 26.12.9, KN2–KN4 w Artist 26.12.11) |
+| [plany/PLAN-kanal-natywny.md](plany/PLAN-kanal-natywny.md) | plan S22: przy scenie – czy w kanale pójdzie natywnie (`vizrs-render`) czy przez Chromium i dlaczego; sprawdzenie w `vizrs-model` – zrobiony (KN1 w CG System 26.12.9, KN2–KN4 w Artist – `main`, znacznik 26.12.11 bez wydania) |
 | [plany/PLAN-pozycjonowanie-scen.md](plany/PLAN-pozycjonowanie-scen.md) | plan: położenie scen względem siebie – sceny odniesienia, przyciąganie, dosuwanie, powiązania (dock) z podglądu; P1–P4 zrobione |
 | [plany/PLAN-edycja-na-kanwie.md](plany/PLAN-edycja-na-kanwie.md) | plan: edycja na kanwie – ramka zaznaczenia, edycja wielu, uchwyty, wyrównanie, menu kontekstowe, tekst w miejscu; K1–K5 zrobione |
 | [plany/RAPORT-tauri.md](plany/RAPORT-tauri.md) | raport z prototypu na Tauri 2: wyniki na Linuksie, obejścia, plan przejścia (wykonany 2026-11-07) |
