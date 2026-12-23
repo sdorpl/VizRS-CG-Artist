@@ -182,6 +182,8 @@ pub struct Request {
 #[derive(Debug, PartialEq)]
 pub enum Msg {
     Connect(Request),
+    /// zapis na liście bez łączenia (np. serwer do wysyłki scen)
+    Save(Request),
     Local,
     Forget(String),
     Cancel,
@@ -190,7 +192,7 @@ pub enum Msg {
 pub fn parse_msg(body: &str) -> Result<Msg, String> {
     let v: Value = serde_json::from_str(body).map_err(|_| "zły komunikat".to_string())?;
     match v["action"].as_str() {
-        Some("connect") => {
+        Some(action @ ("connect" | "save")) => {
             let url = normalize_url(v["url"].as_str().unwrap_or(""))?;
             let token = v["token"].as_str().map(str::trim).filter(|t| !t.is_empty());
             let user = v["user"].as_str().map(str::trim).filter(|u| !u.is_empty());
@@ -208,13 +210,18 @@ pub fn parse_msg(body: &str) -> Result<Msg, String> {
                     );
                 }
             }
-            Ok(Msg::Connect(Request {
+            let req = Request {
                 url,
                 token: token.map(str::to_string),
                 login,
                 keep_token: v["keepToken"].as_bool().unwrap_or(false),
                 auto: v["auto"].as_bool().unwrap_or(false),
-            }))
+            };
+            Ok(if action == "save" {
+                Msg::Save(req)
+            } else {
+                Msg::Connect(req)
+            })
         }
         Some("local") => Ok(Msg::Local),
         Some("forget") => Ok(Msg::Forget(v["url"].as_str().unwrap_or("").to_string())),
@@ -230,11 +237,6 @@ pub fn page_data(
     current_token: Option<&str>,
     local: Option<&str>,
 ) -> String {
-    let servers: Vec<Value> = saved
-        .servers
-        .iter()
-        .map(|(u, t)| json!({ "url": u, "hasToken": t.as_deref().is_some_and(|t| !crate::client::is_session(t)), "hasSession": t.as_deref().is_some_and(crate::client::is_session) }))
-        .collect();
     let remote = !current.is_empty() && local != Some(current);
     let data = json!({
         "current": current,
@@ -243,9 +245,23 @@ pub fn page_data(
         "token": if remote { current_token.filter(|t| !crate::client::is_session(t)) } else { None },
         "local": local,
         "auto": saved.auto,
-        "servers": servers,
+        "servers": servers(saved),
     });
     format!("window.__vizrsConn = {data};")
+}
+
+/// Zapisane serwery dla strony okna (bez tokenów).
+fn servers(saved: &Saved) -> Vec<Value> {
+    saved
+        .servers
+        .iter()
+        .map(|(u, t)| json!({ "url": u, "hasToken": t.as_deref().is_some_and(|t| !crate::client::is_session(t)), "hasSession": t.as_deref().is_some_and(crate::client::is_session) }))
+        .collect()
+}
+
+/// Nowa lista po zapisie bez łączenia (`window.__vizrsConnSaved`).
+pub fn saved_data(saved: &Saved, url: &str) -> Value {
+    json!({ "url": url, "auto": saved.auto, "servers": servers(saved) })
 }
 
 // Strona okna połączenia: `ui/connect.html` (Tauri serwuje ją jako stronę aplikacji; dane – `page_data`).
@@ -289,6 +305,24 @@ mod tests {
             page_data(&s, "https://cg.pl", Some("session:ab12"), None).contains(r#""token":null"#)
         );
         assert!(page_data(&s, "", None, None).contains(r#""hasSession":true"#));
+        // zapis bez łączenia: te same reguły adresu i tokenu co przy łączeniu
+        match parse_msg(r#"{"action":"save","url":"cg.pl","token":"abc","keepToken":true}"#)
+            .unwrap()
+        {
+            Msg::Save(r) => {
+                assert_eq!(
+                    (r.url.as_str(), r.token.as_deref()),
+                    ("https://cg.pl", Some("abc"))
+                );
+                let mut s = Saved::default();
+                s.remember(&r.url, r.token.as_deref(), r.keep_token, r.auto);
+                let d = saved_data(&s, &r.url);
+                assert_eq!(d["servers"][0]["hasToken"], json!(true));
+                assert!(!d.to_string().contains("abc"), "token nie trafia do strony");
+            }
+            _ => panic!(),
+        }
+        assert!(parse_msg(r#"{"action":"save","url":""}"#).is_err());
         assert_eq!(parse_msg(r#"{"action":"local"}"#).unwrap(), Msg::Local);
         assert!(parse_msg("probe:{}").is_err());
     }

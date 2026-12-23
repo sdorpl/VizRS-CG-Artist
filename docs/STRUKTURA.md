@@ -15,7 +15,8 @@ Co gdzie leży w repozytorium (wyjęte z `CLAUDE.md` 2026-11-28 – czytaj na ż
 | `src/connect.rs` | okno „Połącz z serwerem”: wbudowana strona, `connections.json`, normalizacja adresu, sprawdzenie serwera |
 | `src/native.rs` | „pójdzie natywnie?” (S22): `POST /api/native` – sprawdzenie scen `vizrs_model::native`, rodziny fontów okna i serwera |
 | `src/local.rs` | magazyn lokalny i serwer strony okna (pośrednik): serwer na `127.0.0.1`, trasy API, blokady scen, schowek `/native/clip`, sekret, `Host`/`Origin`, `/events`, blokada `.vizrs.lock` |
-| `src/store.rs` | `show.json` (rewizje, konflikty, kopie `kopie/`), `assets/`, `animpresets.json`; tylko sceny |
+| `src/store.rs` | `show.json` (rewizje, konflikty, kopie `kopie/` z przywracaniem), `assets/`, `animpresets.json`; tylko sceny |
+| `src/legacy.rs` | odczyt show i plików serwera `vizrs` z tego komputera do importu (bez zapisu) |
 | `src/http.rs` | minimalny serwer HTTP/1.1 (`std`): parsowanie z limitami, odpowiedzi, strumień zdarzeń |
 | `src/web.rs`, `build.rs` | strona `web/` wkompilowana w binarkę, typy plików |
 | `src/client.rs` | klient HTTP/1.1 do serwera `vizrs` przez `ureq` (`http`/`https` z rustls, limity, bez przekierowań) |
@@ -34,6 +35,7 @@ Co gdzie leży w repozytorium (wyjęte z `CLAUDE.md` 2026-11-28 – czytaj na ż
 | `web/` | strona Artist: `artist.html` (HTML i style) i `editor/` (moduły ES skryptu), `native.js`, `native.css` (tego repo; wygląd natywny – DOKUMENTACJA §14) + kopie modułów i fontów z CG System; `CG_SYSTEM` – wersja źródła |
 | `web/i18n.js` | rdzeń języków (kopia z CG System) |
 | `web/i18n-en.js` | słownik angielski strony i okna |
+| `tools/flatpak.sh` | paczka `.flatpak` z gotowej paczki `.deb` (bez kompilacji) |
 | `tools/sync-cg.sh` | kopiowanie i `--check` modułów strony i modułów okna (`src/gpu.rs`, `scale.rs`, `screen.rs`, `conn_url.rs`, `lang.rs` z `source/shell/src`) z CG System; kopiuje też `web/i18n.js`, `src/lang.rs` i `tools/i18n-extract.mjs` |
 | `tools/i18n-extract.mjs` | narzędzie słowników (kopia) |
 | `tools/i18n-check.sh` | bramka słowników języków w CI |

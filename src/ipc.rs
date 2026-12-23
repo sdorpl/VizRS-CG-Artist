@@ -229,6 +229,28 @@ pub(crate) fn on_conn(app: &AppHandle, body: &str) {
             Ok(()) => switch(app),
             Err(e) => conn_error(app, &e),
         },
+        connect::Msg::Save(mut req) => {
+            // puste pole tokenu nie kasuje tokenu zapamiętanego dla tego serwera
+            if req.token.is_none() && req.login.is_none() && req.keep_token {
+                req.token = connect::Saved::load().token_for_or_host(&req.url);
+            }
+            let Some((user, password)) = req.login.take() else {
+                return save_server(app, &req);
+            };
+            // konto panelu: do zapisania jest sesja, więc bez logowania się nie obejdzie
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let r = client::login(&req.url, &user, &password);
+                let app2 = app.clone();
+                let _ = app.run_on_main_thread(move || match r {
+                    Ok(session) => {
+                        req.token = Some(session);
+                        save_server(&app2, &req);
+                    }
+                    Err(e) => conn_error(&app2, &e),
+                });
+            });
+        }
         connect::Msg::Connect(mut req) => {
             // puste pole tokenu = token zapamiętany dla tego serwera (albo dla tego samego hosta pod innym adresem)
             if req.token.is_none() && req.login.is_none() {
@@ -253,6 +275,23 @@ pub(crate) fn on_conn(app: &AppHandle, body: &str) {
             });
         }
     }
+}
+
+/// Serwer na listę zapisanych bez łączenia; okno połączenia zostaje otwarte z nową listą.
+fn save_server(app: &AppHandle, req: &connect::Request) {
+    let mut saved = connect::Saved::load();
+    saved.remember(&req.url, req.token.as_deref(), req.keep_token, req.auto);
+    if let Err(e) = saved.save() {
+        return conn_error(app, &e);
+    }
+    eval_in(
+        app,
+        CONNECT,
+        &format!(
+            "window.__vizrsConnSaved && window.__vizrsConnSaved({})",
+            connect::saved_data(&saved, &req.url)
+        ),
+    );
 }
 
 pub(crate) fn on_checked(app: &AppHandle, req: connect::Request, err: Option<String>) {

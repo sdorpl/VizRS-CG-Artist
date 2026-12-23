@@ -368,9 +368,14 @@ fn route(st: &State, req: &Request) -> Response {
         rest: &s[1..],
     };
     match s.get(1).copied() {
-        Some("show" | "state") => show_api(&a, store),
+        Some("show" | "state" | "backups") => show_api(&a, store),
         Some(k) if KINDS.contains(&k) => show_api(&a, store),
         Some("deploy") => deploy_api(&a, store),
+        Some("legacy") => {
+            let own = store.dir().to_path_buf();
+            drop(store);
+            legacy_api(&a, &own)
+        }
         Some("lock" | "unlock" | "locks" | "animpresets" | "assets") => misc_api(&a, store),
         _ => Response::err(404, "nie znaleziono"),
     }
@@ -411,6 +416,11 @@ fn show_api(a: &Api, mut store: std::sync::MutexGuard<'_, Store>) -> Response {
         ("GET", ["state"]) => Response::json(&json!({
             "mode": "local", "rev": store.show()["rev"], "layers": [], "preview": [],
         })),
+        ("GET", ["backups"]) => Response::json(&store.backups()),
+        ("POST", ["backups", "restore", name]) => res(store.restore_backup(name), |_| {
+            st.broadcast(&json!({ "t": "show" }));
+            Response::ok()
+        }),
         ("POST" | "PUT", [kind]) if KINDS.contains(kind) => {
             res(body().and_then(|b| store.upsert(kind, b)), |it| {
                 st.broadcast(&json!({ "t": "show", "kind": kind, "id": it["id"] }));
@@ -438,6 +448,42 @@ fn show_api(a: &Api, mut store: std::sync::MutexGuard<'_, Store>) -> Response {
     }
 }
 
+/// Sceny serwera `vizrs` z tego komputera (`crate::legacy`, tylko odczyt).
+fn legacy_api(a: &Api, own: &Path) -> Response {
+    let Some(dir) = crate::legacy::dir(own) else {
+        return Response::err(404, "na tym komputerze nie ma danych serwera VizRS");
+    };
+    match (a.m, a.rest) {
+        ("GET", ["legacy", "show"]) => res(crate::legacy::show(&dir), |v| Response::json(&v)),
+        ("GET", ["legacy", "assets", name]) => match crate::legacy::asset(&dir, name) {
+            Some(d) => Response::new(200, crate::web::mime(name), d),
+            None => Response::err(404, "nie znaleziono"),
+        },
+        _ => Response::err(404, "nie znaleziono"),
+    }
+}
+
+/// Skróty zasobów magazynu (czytane po jednym; blokada tylko na odczyt pliku).
+fn local_hashes(store_m: &Mutex<Store>, names: &[String]) -> Vec<(String, String)> {
+    names
+        .iter()
+        .filter_map(|n| {
+            let data = store_m.lock().ok()?.asset(n)?;
+            Some((n.clone(), vizrs_model::sha256::hex_of(&data)))
+        })
+        .collect()
+}
+
+/// Nazwy plików z listy (do 1000).
+fn names(v: &Value) -> Vec<String> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| n.as_str().map(String::from))
+        .take(1000)
+        .collect()
+}
+
 /// Wysyłka scen na zapisany serwer (sieć bez blokady magazynu).
 fn deploy_api(a: &Api, store: std::sync::MutexGuard<'_, Store>) -> Response {
     let store_m = a.store_m;
@@ -459,9 +505,11 @@ fn deploy_api(a: &Api, store: std::sync::MutexGuard<'_, Store>) -> Response {
                 .collect();
             let recorded = store.deployed(&srv.url);
             drop(store); // sieć bez blokady magazynu
-            res(crate::deploy::check(&srv, &scenes, &recorded), |j| {
-                Response::json(&j)
-            })
+            let hashes = || local_hashes(store_m, &names(&b["assets"]));
+            res(
+                crate::deploy::check(&srv, &scenes, &recorded, hashes),
+                |j| Response::json(&j),
+            )
         }
         ("POST", ["deploy"]) => {
             let b = match body() {
@@ -590,7 +638,8 @@ fn ids(v: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Wysyłka scen: `{server, scenes: [{id, assets: [nazwy], overwrite}]}` → wynik dla każdej sceny.
+/// Wysyłka scen: `{server, scenes: [{id, assets: [nazwy], overwrite}], replace: [nazwy]}` → wynik dla każdej sceny;
+/// `replace` – pliki o innej treści na serwerze, które użytkownik świadomie zastępuje.
 /// Wysyłana jest scena zapisana na dysku; zasoby z `assets/`; magazyn zablokowany tylko na odczyt danych.
 fn deploy(store_m: &Mutex<Store>, b: &Value) -> Response {
     let srv = match crate::deploy::server(b["server"].as_str().unwrap_or("")) {
@@ -601,17 +650,12 @@ fn deploy(store_m: &Mutex<Store>, b: &Value) -> Response {
         Ok(a) => a,
         Err(e) => return Response::err(502, &e),
     };
-    let mut placer = crate::deploy::Placer::new(&srv, &remote_assets);
+    let mut placer =
+        crate::deploy::Placer::new(&srv, &remote_assets).replacing(&names(&b["replace"]));
     let mut results = vec![];
     for item in b["scenes"].as_array().into_iter().flatten().take(500) {
         let id = item["id"].as_str().unwrap_or_default().to_string();
-        let names: Vec<String> = item["assets"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|n| n.as_str().map(String::from))
-            .take(1000)
-            .collect();
+        let names = names(&item["assets"]);
         let (scene, assets, expect) = {
             let Ok(store) = store_m.lock() else {
                 return Response::err(500, "magazyn niedostępny");
@@ -638,7 +682,8 @@ fn deploy(store_m: &Mutex<Store>, b: &Value) -> Response {
                     .map_err(|_| "magazyn niedostępny".to_string())
                     .and_then(|s| s.set_deployed(&srv.url, &id, sent.rev));
                 results.push(json!({
-                    "id": id, "ok": true, "rev": sent.rev, "uploaded": sent.uploaded, "skipped": sent.skipped, "renamed": sent.renamed,
+                    "id": id, "ok": true, "rev": sent.rev, "uploaded": sent.uploaded, "skipped": sent.skipped,
+                    "renamed": sent.renamed, "replaced": sent.replaced,
                     "warning": saved.err(),
                 }));
             }
@@ -947,6 +992,7 @@ mod tests {
             ("POST", "/api/lock/scenes/x"),
             ("POST", "/api/unlock/scenes/x"),
             ("GET", "/api/locks"),
+            ("GET", "/api/backups"),
             ("GET", "/api/animpresets"),
             ("GET", "/api/assets"),
             ("DELETE", "/api/assets/nie-ma.png"),
@@ -959,6 +1005,7 @@ mod tests {
             ("GET", "/api/show/x"),
             ("GET", "/api/scenes"),
             ("GET", "/api/deploy"),
+            ("GET", "/api/backups/x"),
         ] {
             assert_eq!(req(m, path).0, 404, "{m} {path}");
         }

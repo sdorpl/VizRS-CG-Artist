@@ -10,6 +10,8 @@ pub(crate) const PAGE_CMDS: &[(&str, &str, &str)] = &[
     ("export", "Eksportuj scenę (.cgpack)…", ""),
     ("pack", "Paczka .cgpack…", ""),
     ("deploy", "Wyślij na serwer…", ""),
+    ("backups", "Kopie zapasowe…", ""),
+    ("legacy", "Importuj sceny z serwera na tym komputerze…", ""),
     ("undo", "Cofnij", "Ctrl+Z"),
     ("redo", "Ponów", "Ctrl+Y"),
     ("dup", "Duplikuj", "Ctrl+D"),
@@ -176,6 +178,7 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         cmd("pack")?,
         cmd("deploy")?,
     );
+    let (backups, legacy) = (cmd("backups")?, cmd("legacy")?);
     let connect = item("connect", "Połącz z serwerem…", Some("CmdOrCtrl+Shift+K"))?;
     let new_window = item("new-window", "Nowe okno", Some("CmdOrCtrl+Shift+N"))?;
     let close = item("close", "Zamknij okno", Some("CmdOrCtrl+W"))?;
@@ -185,11 +188,13 @@ pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &new,
         &s1,
         &import,
+        &legacy,
         &s2,
         &save,
         &export,
         &pack,
         &deploy,
+        &backups,
         &s3,
         &connect,
         &s4,

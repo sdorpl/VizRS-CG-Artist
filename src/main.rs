@@ -16,6 +16,7 @@ mod gpu;
 mod http;
 mod ipc;
 mod lang;
+mod legacy;
 mod local;
 mod menu;
 mod native;

@@ -17,13 +17,13 @@ import { init as nativeCheckInit, toggleNative } from './native-check.js';
 import * as PACK from '/cgpack.js';
 import { connectEvents } from '/renderer.js';
 import { nativeBridge, confirmBox } from '/native.js';
-import { $, TRIO, api, assets, box, checkpoint, dirty, doRedo, doUndo, esc, lastArea, loadAssets, player, redo, renderSceneSel, save, scene, scenes, selKey, setScene, t, toast, undo } from './core.js';
+import { $, $$, TRIO, api, assets, box, checkpoint, dirty, doRedo, doUndo, esc, lastArea, loadAssets, player, redo, renderSceneSel, save, scene, scenes, selKey, setScene, t, toast, undo } from './core.js';
 import { renderAll, renderTree } from './props.js';
 import { treeOp } from './tree.js';
 import { resetView, zoom100, zoomSel } from './canvas.js';
 import { buildRefs } from './refs.js';
 import { addMarker, deleteSelKey } from './keys.js';
-import { openFile, showReport } from './scenes.js';
+import { backupsDialog, importLegacy, openFile, showReport } from './scenes.js';
 import { canvasOnly, loaded, togglePanel } from './keyboard.js';
 
 // ------------------------------------------------------------ okno natywne: stan dla powłoki, komendy menu, kopia robocza
@@ -53,31 +53,43 @@ async function deployDialog() {
   const box = (inner) => html`<div style="width:min(760px,94vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px">
     <b style="font-size:15px">Wyślij na serwer</b>${inner}</div>`;
   if (!servers.length) {
-    setHtml(d, box(html`<div style="margin:10px 0 14px;line-height:1.5">Brak zapisanych serwerów. Dodaj serwer w <b>Plik → Połącz z serwerem</b>
-      (adres, token operatora, „zapamiętaj token”), potem wróć przyciskiem <b>Praca lokalna</b> w tym samym oknie.</div>
+    setHtml(d, box(html`<div style="margin:10px 0 14px;line-height:1.5">Brak zapisanych serwerów. W <b>Plik → Połącz z serwerem</b> wpisz adres i token operatora,
+      zaznacz „zapamiętaj token” i naciśnij <b>Zapisz bez łączenia</b>.</div>
       <button id="dpNo" class="acc">OK</button>`));
     document.body.appendChild(d);
     d.querySelector('#dpNo').onclick = () => d.remove();
     return;
   }
   setHtml(d, box(html`<div class="dim" style="margin:4px 0 10px;font-size:12px">Sceny trafiają na serwer razem z grafikami i czcionkami, których brakuje na serwerze
-      (pliku o tej samej nazwie nie nadpisuje). Strony w Trio korzystające ze sceny pokażą nową wersję.</div>
+      (pliku o tej samej nazwie i innej treści nie nadpisuje, chyba że zaznaczysz to niżej). Strony w Trio korzystające ze sceny pokażą nową wersję.</div>
     <div class="row" style="gap:6px;margin-bottom:8px"><label>Serwer</label><select id="dpSrv" class="grow">${servers.map((s) => html`<option value="${esc(s.url)}" ${s.url === remembered ? 'selected' : ''}>${esc(s.url)}${s.hasToken ? '' : ' (bez zapamiętanego tokenu)'}</option>`)}</select></div>
     <div class="row" style="gap:6px;margin-bottom:6px"><button data-dp="all">zaznacz wszystkie</button><button data-dp="none">żadna</button></div>
     <div id="dpList" style="max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px">${scenes.map((s) => html`<label style="display:flex;gap:8px;align-items:center;padding:3px 0" data-row="${esc(s.id)}"><input type="checkbox" value="${esc(s.id)}" ${scene && s.id === scene.id ? 'checked' : ''}><span class="grow" translate="no">${esc(s.name)}</span><span class="dim dpSt" style="font-size:11px"></span></label>`)}</div>
+    <div id="dpFiles" hidden style="max-height:20vh;overflow:auto;margin-top:8px;font-size:12px"></div>
     <div id="dpMsg" class="dim" style="margin:8px 0;font-size:12px"></div>
     <div class="row" style="gap:6px"><button id="dpGo" class="acc" disabled>⇧ Wyślij</button><button id="dpNo">Anuluj</button></div>`));
   document.body.appendChild(d);
   const picked = () => [...d.querySelectorAll('#dpList input[type=checkbox]:not(.dpOver):checked')].map((c) => c.value);
   let checked = null, seq = 0;
+  // pliki o innej treści na serwerze (serwer od 26.12.10 podaje skróty; starszy – lista pusta, plik idzie pod nową nazwą)
+  const files = (list) => {
+    const el = $('#dpFiles', d); el.hidden = !list.length;
+    setHtml(el, html`<b>Pliki o innej treści na serwerze</b>
+      <div class="dim" style="margin:2px 0 4px">Bez zaznaczenia plik trafi na serwer pod nową nazwą (np. logo_2.png), a stary zostanie. Zaznaczony zastąpi stary także w innych scenach i stronach; wyjścia pokażą go do minuty później.</div>
+      ${list.map((f) => html`<label style="display:flex;gap:8px;align-items:center;padding:2px 0"><input type="checkbox" class="dpRep" value="${esc(f.name)}"><span>nadpisz</span> <span translate="no">${esc(f.name)}</span>
+        ${f.scenes.length ? html`<span class="dim">inne sceny: <span translate="no">${esc(f.scenes.join(', '))}</span></span>` : ''}
+        ${f.pages.length ? html`<span class="dim">strony: <span translate="no">${esc(f.pages.join(', '))}</span></span>` : ''}</label>`)}`);
+  };
+  const needed = (ids) => [...new Set(ids.flatMap((id) => PACK.sceneAssets(scenes.find((s) => s.id === id) || {}, known)))];
   const check = async () => {
     const my = ++seq, ids = picked(), server = $('#dpSrv', d).value;
     checked = null; $('#dpGo', d).disabled = true;
     for (const st of d.querySelectorAll('.dpSt')) st.textContent = '';
+    files([]);
     if (!ids.length) { $('#dpMsg', d).textContent = 'Zaznacz sceny do wysłania.'; return; }
     $('#dpMsg', d).textContent = 'Sprawdzam serwer…';
     try {
-      const r = await api('POST', '/api/deploy/check', { server, scenes: ids });
+      const r = await api('POST', '/api/deploy/check', { server, scenes: ids, assets: needed(ids) });
       if (my !== seq) return;
       checked = r;
       for (const sc of r.scenes) {
@@ -87,13 +99,14 @@ async function deployDialog() {
         const over = DEPLOY_OVER.has(sc.status) ? html` <label title="Zastąp wersję na serwerze"><input type="checkbox" class="dpOver" data-over="${esc(sc.id)}"> nadpisz</label>` : '';
         setHtml(row.querySelector('.dpSt'), html`<span style="${cls ? 'color:var(--warn,#e8b04b)' : ''}">${esc(txt)}</span>${air}${over}`);
       }
-      const need = r.scenes.flatMap((sc) => PACK.sceneAssets(scenes.find((s) => s.id === sc.id) || {}, known)).filter((n, i, a) => a.indexOf(n) === i);
+      files(r.changed || []);
+      const need = needed(r.scenes.map((sc) => sc.id));
       const missing = need.filter((n) => !r.assets.includes(n));
       $('#dpMsg', d).textContent = `${r.scenes.length} scen · zasoby: ${need.length}, do wysłania ${missing.length}`;
       $('#dpGo', d).disabled = false;
     } catch (e) { if (my === seq) $('#dpMsg', d).textContent = 'Błąd: ' + e.message; }
   };
-  d.addEventListener('change', (e) => { if (!e.target.classList.contains('dpOver')) check(); });
+  d.addEventListener('change', (e) => { if (!e.target.matches('.dpOver, .dpRep')) check(); });
   d.addEventListener('click', async (e) => {
     const b = e.target.dataset.dp;
     if (b) { for (const c of d.querySelectorAll('#dpList input[type=checkbox]:not(.dpOver)')) c.checked = b === 'all'; return check(); }
@@ -109,11 +122,11 @@ async function deployDialog() {
     if (!send.length) return toast('Zaznaczone sceny zmieniono na serwerze – zaznacz „nadpisz”, by je zastąpić', true);
     $('#dpGo', d).disabled = true; $('#dpMsg', d).textContent = 'Wysyłam…';
     try {
-      const r = await api('POST', '/api/deploy', { server: checked.server, scenes: send });
+      const r = await api('POST', '/api/deploy', { server: checked.server, scenes: send, replace: $$('.dpRep:checked', d).map((c) => c.value) });
       try { localStorage.setItem('vizrs.deploy', checked.server); } catch { /* ignoruj */ }
       const name = (id) => scenes.find((s) => s.id === id)?.name || id;
       const lines = r.results.map((x) => x.ok
-        ? `„${name(x.id)}”: wysłano${x.uploaded.length ? `, zasoby: ${x.uploaded.join(', ')}` : ''}${x.skipped.length ? ` (już na serwerze: ${x.skipped.join(', ')})` : ''}${x.renamed?.length ? `; na serwerze pod inną nazwą: ${x.renamed.map(([a, b]) => `${a} → ${b}`).join(', ')}` : ''}${x.warning ? ` – uwaga: ${x.warning}` : ''}`
+        ? `„${name(x.id)}”: wysłano${x.uploaded.length ? `, zasoby: ${x.uploaded.join(', ')}` : ''}${x.skipped.length ? ` (już na serwerze: ${x.skipped.join(', ')})` : ''}${x.renamed?.length ? `; na serwerze pod inną nazwą: ${x.renamed.map(([a, b]) => `${a} → ${b}`).join(', ')}` : ''}${x.replaced?.length ? `; zastąpiono na serwerze: ${x.replaced.join(', ')}` : ''}${x.warning ? ` – uwaga: ${x.warning}` : ''}`
         : `„${name(x.id)}”: ${x.conflict ? 'zmieniona na serwerze w międzyczasie – nie wysłano (sprawdź i zaznacz „nadpisz”)' : x.error}`);
       for (const sc of blocked) lines.push(`„${sc.name}”: pominięto – zmieniona na serwerze (nie zaznaczono „nadpisz”)`);
       const ok = r.results.filter((x) => x.ok).length;
@@ -153,6 +166,7 @@ native = nativeBridge({
   draft: () => (dirty && scene ? { id: scene.id, text: JSON.stringify(scene) } : null),
   commands: {
     new: click('#bNew'), save: () => save(), export: click('#bExp'), pack: click('#bPack'), deploy: () => deployDialog(),
+    backups: () => backupsDialog(), legacy: async () => { await loaded; importLegacy(); },
     undo: doUndo, redo: doRedo, dup: () => treeOp('dup'), del: () => (lastArea === 'timeline' && selKey ? deleteSelKey() : treeOp('del')),
     fit: resetView, z100: zoom100, zsel: zoomSel, marker: () => addMarker(t),
     panelL: () => togglePanel('l'), panelR: () => togglePanel('r'), panelT: () => togglePanel('t'), canvasOnly, nativeCheck: toggleNative,

@@ -134,6 +134,13 @@ pub fn safe_name(name: &str) -> Option<String> {
     (!n.is_empty() && n.len() <= 120).then_some(n)
 }
 
+/// `show-<sekundy>.json` → sekundy; inna nazwa (także ze ścieżką) → `None`.
+fn backup_secs(name: &str) -> Option<u64> {
+    let d = name.strip_prefix("show-")?.strip_suffix(".json")?;
+    (!d.is_empty() && d.len() <= 12 && d.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| d.parse().ok())?
+}
+
 impl Store {
     /// Otwiera (albo zakłada) magazyn. Uszkodzony `show.json` = błąd – nie nadpisujemy pracy użytkownika.
     pub fn open(dir: &Path) -> Result<Self, String> {
@@ -163,6 +170,11 @@ impl Store {
         })
     }
 
+    /// Katalog danych.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     pub fn show(&self) -> &Value {
         &self.show
     }
@@ -180,38 +192,99 @@ impl Store {
         {
             return;
         }
-        let src = self.dir.join("show.json");
-        if !src.is_file() {
-            return;
+        if self.dir.join("show.json").is_file() && self.copy_show(now).is_ok() {
+            self.last_backup = Some(now);
         }
+        let old = self.backup_files();
+        let excess = old.len().saturating_sub(BACKUPS_KEPT);
+        for (_, n) in old.into_iter().take(excess) {
+            std::fs::remove_file(self.dir.join("kopie").join(n)).ok();
+        }
+    }
+
+    /// Kopia zapisanego `show.json`; plik z tej samej sekundy zostaje (kopia dostaje następną wolną).
+    fn copy_show(&self, now: SystemTime) -> std::io::Result<()> {
         let dir = self.dir.join("kopie");
-        if std::fs::create_dir_all(&dir).is_err() {
-            return;
-        }
-        let secs = now
+        std::fs::create_dir_all(&dir)?;
+        let mut secs = now
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        if std::fs::copy(&src, dir.join(format!("show-{secs}.json"))).is_ok() {
-            self.last_backup = Some(now);
+        while dir.join(format!("show-{secs}.json")).exists() {
+            secs += 1;
         }
-        let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)
+        std::fs::copy(
+            self.dir.join("show.json"),
+            dir.join(format!("show-{secs}.json")),
+        )
+        .map(|_| ())
+    }
+
+    /// Kopie zapasowe od najstarszej: (sekundy, nazwa pliku).
+    fn backup_files(&self) -> Vec<(u64, String)> {
+        let mut list: Vec<(u64, String)> = std::fs::read_dir(self.dir.join("kopie"))
             .map(|rd| {
                 rd.flatten()
-                    .map(|e| e.path())
-                    .filter(|p| {
-                        p.file_name()
-                            .and_then(|n| n.to_str())
-                            .is_some_and(|n| n.starts_with("show-") && n.ends_with(".json"))
-                    })
+                    .filter_map(|e| e.file_name().into_string().ok())
+                    .filter_map(|n| backup_secs(&n).map(|s| (s, n)))
                     .collect()
             })
             .unwrap_or_default();
-        old.sort();
-        let excess = old.len().saturating_sub(BACKUPS_KEPT);
-        for p in old.into_iter().take(excess) {
-            std::fs::remove_file(p).ok();
+        list.sort();
+        list
+    }
+
+    /// Lista dla okna „Kopie zapasowe”, od najnowszej: `[{name, time (ms), scenes}]`; `scenes: null` – plik nieczytelny.
+    pub fn backups(&self) -> Value {
+        Value::Array(
+            self.backup_files()
+                .into_iter()
+                .rev()
+                .map(|(secs, n)| {
+                    let scenes = std::fs::read_to_string(self.dir.join("kopie").join(&n))
+                        .ok()
+                        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                        .and_then(|v| v["scenes"].as_array().map(Vec::len));
+                    json!({ "name": n, "time": secs * 1000, "scenes": scenes })
+                })
+                .collect(),
+        )
+    }
+
+    /// Przywraca show z kopii. Obecny stan najpierw trafia do nowej kopii (bez niej nic się nie zmienia), sceny inne
+    /// niż obecne dostają wyższy `rev` – okno z otwartą starą wersją dostanie konflikt, a nie cicho ją nadpisze.
+    pub fn restore_backup(&mut self, name: &str) -> Result<(), String> {
+        if backup_secs(name).is_none() {
+            return Err("zła nazwa kopii".into());
         }
+        let text = std::fs::read_to_string(self.dir.join("kopie").join(name))
+            .map_err(|e| format!("{name}: {e}"))?;
+        let show: Value =
+            serde_json::from_str(&text).map_err(|e| format!("{name}: kopia uszkodzona ({e})"))?;
+        check_show(&show)?;
+        model_check(&show, vizrs_model::validate::show)?;
+        let mut show = normalize(show);
+        let now = SystemTime::now();
+        if self.dir.join("show.json").is_file() {
+            self.copy_show(now)
+                .map_err(|e| format!("kopia obecnego stanu nieudana: {e}"))?;
+        }
+        for s in show["scenes"].as_array_mut().into_iter().flatten() {
+            let id = s["id"].as_str().unwrap_or_default().to_string();
+            let Some(cur) = self.scene(&id) else { continue };
+            let mut same = s.clone();
+            same["rev"] = cur["rev"].clone();
+            s["rev"] = if same == cur {
+                cur["rev"].clone()
+            } else {
+                json!(rev(&cur).max(rev(s)) + 1.0)
+            };
+        }
+        show["rev"] = json!(rev(&self.show).max(rev(&show)) + 1.0);
+        let old = std::mem::replace(&mut self.show, show);
+        // kopia już jest – `save` nie robi drugiej
+        self.last_backup = Some(now);
+        self.save().inspect_err(|_| self.show = old)
     }
 
     fn save(&mut self) -> Result<(), String> {
@@ -576,6 +649,49 @@ mod tests {
         s.upsert("scenes", json!({})).unwrap();
         // pierwsza kopia przed drugim zapisem (pliku nie było przed pierwszym), kolejne najwyżej co 5 min
         assert_eq!(std::fs::read_dir(d.join("kopie")).unwrap().count(), 1);
+        std::fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn backup_restore() {
+        let d = tmp("restore");
+        let mut s = Store::open(&d).unwrap();
+        s.upsert("scenes", json!({ "id": "a", "name": "Stara" }))
+            .unwrap();
+        s.upsert("scenes", json!({ "id": "b", "name": "Bez zmian" }))
+            .unwrap(); // kopia: samo „a”
+        s.upsert("scenes", json!({ "id": "a", "name": "Nowa", "rev": 1.0 }))
+            .unwrap();
+        let list = s.backups();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["scenes"], json!(1));
+        let name = list[0]["name"].as_str().unwrap().to_string();
+        for bad in [
+            "../show.json",
+            "show-.json",
+            "show-1.json/..",
+            "show-x.json",
+        ] {
+            assert!(s.restore_backup(bad).is_err(), "{bad}");
+        }
+        assert!(s.restore_backup("show-1.json").is_err(), "nie ma pliku");
+        s.restore_backup(&name).unwrap();
+        assert_eq!(s.show()["scenes"].as_array().unwrap().len(), 1);
+        assert_eq!(s.scene("a").unwrap()["name"], json!("Stara"));
+        // okno z wersją rev 2 („Nowa”) dostanie konflikt
+        assert_eq!(s.scene("a").unwrap()["rev"], json!(3.0));
+        // stan sprzed przywrócenia jest w kopii i można do niego wrócić, także po ponownym otwarciu
+        let mut s = Store::open(&d).unwrap();
+        let list = s.backups();
+        assert_eq!(list.as_array().unwrap().len(), 2);
+        assert_eq!(list[0]["scenes"], json!(2));
+        s.restore_backup(list[0]["name"].as_str().unwrap()).unwrap();
+        assert_eq!(s.scene("a").unwrap()["name"], json!("Nowa"));
+        assert_eq!(s.scene("b").unwrap()["name"], json!("Bez zmian"));
+        // uszkodzona kopia: błąd, stan bez zmian
+        std::fs::write(d.join("kopie/show-5.json"), "{zły").unwrap();
+        assert!(s.restore_backup("show-5.json").is_err());
+        assert_eq!(s.scene("a").unwrap()["name"], json!("Nowa"));
         std::fs::remove_dir_all(d).ok();
     }
 }

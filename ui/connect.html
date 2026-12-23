@@ -27,6 +27,9 @@ button:disabled { opacity:.5; cursor:default; }
 .actions .sp { flex:1; }
 #why { color:var(--err); margin-top:8px; white-space:pre-wrap; }
 #err { color:var(--err); min-height:1.3em; margin-top:12px; white-space:pre-wrap; }
+#err.ok { color:var(--text); }
+.saved { margin-top:12px; color:var(--dim); }
+.saved .sp { flex:1; }
 #list { margin-top:6px; border:1px solid var(--line); border-radius:4px; max-height:150px; overflow:auto; }
 #list:empty::after { content:'brak zapisanych serwerów'; display:block; padding:8px 10px; color:var(--dim); }
 .srv { display:flex; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line); }
@@ -53,7 +56,7 @@ html.os-windows #go { order:1; } html.os-windows #cancel { order:2; }
 <div class="hint">Token z <code>--token</code> / <code>VIZRS_TOKEN</code> serwera (nie token wyjścia OBS).</div>
 <label class="check"><input type="checkbox" id="keep"> zapamiętaj token albo sesję konta na tym komputerze</label>
 <label class="check"><input type="checkbox" id="auto"> łącz z tym serwerem przy uruchomieniu</label>
-<label>Zapisane serwery</label>
+<div class="row saved"><span class="sp">Zapisane serwery</span><button id="saveOnly" type="button" title="Dodaje serwer do listy, np. do wysyłki scen; okno pracuje dalej tam, gdzie teraz">Zapisz bez łączenia</button></div>
 <div id="list"></div>
 <div id="err"></div>
 <div class="actions">
@@ -84,21 +87,35 @@ function fill(s) {
   $('token').placeholder = s.hasToken ? 'zapamiętany – zostaw puste' : '';
   $('auto').checked = C.auto === s.url; $('err').textContent = '';
 }
-for (const s of C.servers) {
-  const d = document.createElement('div'); d.className = 'srv';
-  const u = document.createElement('span'); u.className = 'u'; u.textContent = s.url;
-  const t = document.createElement('span'); t.className = 't'; t.textContent = s.hasSession ? 'zalogowano kontem' : s.hasToken ? 'token zapisany' : '';
-  const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Usuń z listy';
-  x.onclick = (e) => { e.stopPropagation(); send({ action: 'forget', url: s.url }); d.remove(); };
-  d.onclick = () => fill(s); d.ondblclick = () => { fill(s); go(); };
-  d.append(u, t, x); $('list').append(d);
+function list() {
+  $('list').textContent = '';
+  for (const s of C.servers) {
+    const d = document.createElement('div'); d.className = 'srv';
+    const u = document.createElement('span'); u.className = 'u'; u.textContent = s.url;
+    const t = document.createElement('span'); t.className = 't'; t.textContent = s.hasSession ? 'zalogowano kontem' : s.hasToken ? 'token zapisany' : '';
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Usuń z listy';
+    x.onclick = (e) => { e.stopPropagation(); send({ action: 'forget', url: s.url }); C.servers = C.servers.filter((o) => o !== s); d.remove(); };
+    d.onclick = () => fill(s); d.ondblclick = () => { fill(s); go(); };
+    d.append(u, t, x); $('list').append(d);
+  }
 }
-function go() {
-  $('err').textContent = ''; $('go').disabled = true; $('go').textContent = 'Łączenie…';
-  send({ action: 'connect', url: $('url').value, token: $('token').value, user: $('user').value, password: $('pass').value, keepToken: $('keep').checked, auto: $('auto').checked });
+list();
+function busy(on) { $('go').disabled = $('saveOnly').disabled = on; }
+function post(action) {
+  $('err').textContent = ''; $('err').classList.remove('ok'); busy(true);
+  send({ action, url: $('url').value, token: $('token').value, user: $('user').value, password: $('pass').value, keepToken: $('keep').checked, auto: $('auto').checked });
   $('pass').value = '';
 }
-window.__vizrsConnError = (msg) => { $('err').textContent = msg; $('go').disabled = false; $('go').textContent = 'Połącz'; };
+function go() { post('connect'); $('go').textContent = 'Łączenie…'; }
+window.__vizrsConnError = (msg) => { $('err').textContent = msg; busy(false); $('go').textContent = 'Połącz'; };
+// zapis bez łączenia: nowa lista z okna, pola zostają (można od razu połączyć)
+window.__vizrsConnSaved = (r) => {
+  C.servers = r.servers; C.auto = r.auto; list(); busy(false);
+  $('err').textContent = 'Zapisano na liście.'; $('err').classList.add('ok');
+  const s = r.servers.find((x) => x.url === r.url); $('url').value = r.url; $('token').value = '';
+  $('token').placeholder = s?.hasToken ? 'zapamiętany – zostaw puste' : '';
+};
+$('saveOnly').onclick = () => post('save');
 $('go').onclick = go;
 $('local').onclick = () => send({ action: 'local' });
 $('cancel').onclick = () => send({ action: 'cancel' });

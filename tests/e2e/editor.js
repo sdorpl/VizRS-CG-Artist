@@ -437,6 +437,26 @@ const findNode = (nodes, id) => { for (const n of nodes || []) { if (n.id === id
     await p.evaluate(async () => { const C = await import('/editor/core.js'); C.locate('nc3d').node.motion.in.type = 'fade'; C.setDirty(true); await C.save(true); });
     await p.waitForFunction(() => /natywnie/.test(document.querySelector('#nativePill')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
     ok((await p.textContent('#nativePill')) === 'natywnie' && !/Chromium/.test(await p.evaluate(() => document.querySelector('#sceneSel').selectedOptions[0].textContent)), 'natywnie: po zmianie presetu na „fade” – „natywnie”, bez znaczka na liście', await p.textContent('#nativePill'));
+    // L5: ciągły ruch – każdy z pięciu rodzajów oznacza scenę, statyczna bez znaku; w okienku element i rodzaj, klik zaznacza
+    const kinds = await p.evaluate(async () => {
+      const { steadyMotion: m } = await import('/editor/native-check.js');
+      const of = (n) => m({ nodes: [{ id: 'g', type: 'group', children: [{ id: 'x', ...n }] }] }).map((i) => i.kind).join();
+      return [of({ type: 'rect', props: { blink: 1 } }), of({ type: 'rect', motion: { loop: { type: 'pulse' } } }), of({ type: 'rect', motion: { bg: 'glow' } }),
+        of({ type: 'ticker', props: {} }), of({ type: 'image', props: { src: 'a.MP4' } }),
+        of({ type: 'rect', props: { blink: 0 }, motion: { in: { type: 'fade' }, loop: { type: 'none' }, bg: 'none' } }), of({ type: 'ticker', props: { tickerMode: 'flip' } }), of({ type: 'image', props: { src: 'a.png' } })];
+    });
+    ok(JSON.stringify(kinds) === '["blink","loop","bg","ticker","video","","",""]', 'ciągły ruch: miganie, pętla, tło, ticker przewijany, wideo – tak; reszta – nie', kinds);
+    await p.evaluate(async () => { const C = await import('/editor/core.js'); C.locate('nc3d').node.props.blink = 1; C.setDirty(true); await C.save(true); });
+    await p.waitForFunction(() => /ciągły ruch/.test(document.querySelector('#nativePill')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    ok((await p.textContent('#nativePill')) === 'natywnie · ciągły ruch' && /↻/.test(await p.evaluate(() => document.querySelector('#sceneSel').selectedOptions[0].textContent)), 'ciągły ruch: pigułka i ↻ na liście scen', await p.textContent('#nativePill'));
+    await p.click('#nativePill');
+    await p.waitForSelector('.nc-moves .nc-issue');
+    const moves = await p.textContent('.nc-moves');
+    if (process.env.VIZRS_SHOTS) await p.screenshot({ path: path.join(process.env.VIZRS_SHOTS, 'ruch.png') });
+    await p.evaluate(async () => (await import('/editor/tree.js')).select(null));
+    await p.click('.nc-moves .nc-issue:has-text("Belka 3D")');
+    ok(/Belka 3D/.test(moves) && /Miganie/.test(moves) && (await p.evaluate(async () => (await import('/editor/core.js')).selId)) === 'nc3d', 'ciągły ruch: okienko podaje element i rodzaj, klik zaznacza', moves);
+    await p.evaluate(async () => { const C = await import('/editor/core.js'); delete C.locate('nc3d').node.props.blink; C.setDirty(true); await C.save(true); });
     await p.evaluate(async () => (await import('/editor/native-check.js')).toggleNative());
     await sleep(200);
     ok(await p.locator('#nativePill').isHidden(), 'natywnie: wyłączenie w menu Widok chowa pigułkę');

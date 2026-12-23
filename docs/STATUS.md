@@ -2,27 +2,19 @@
 
 > Aktualizuj w tym samym commicie, który zmienia stan.
 >
-> **Ostatnia aktualizacja:** 2026-12-22
+> **Ostatnia aktualizacja:** 2026-12-23
 
 ## Bieżący etap
-**Ostatnie opublikowane wydanie: 26.12.10** (2026-12-06) – wspólne moduły `toast.js` i `menu.js`, bramka spójności UI. Historia – [CHANGELOG.md](../CHANGELOG.md).
-
-**Gotowe w `main`, nieopublikowane:** znacznik `v26.12.11` (2026-12-07) został bez wydania – GitHub nie przydzielił maszyny macOS arm64, więc `release.yml` nie doszedł do publikacji (testy na pozostałych systemach zielone). Zawiera „Pójdzie natywnie?” (S22, KN2–KN4) i alert na osi czasu, gdy animacja OUT nie zagra z braku stop pointu. Po nim doszła poprawka bezpieczeństwa `serde_json` 1.0.157. Całość ma wyjść w następnym wydaniu (sdorpl/VizRS `PLAN-domkniecie.md` D1).
+**Wydanie 26.12.12** (2026-12-23): kopie zapasowe w oknie, wysyłka zmienionego pliku pod tą samą nazwą, zapis serwera bez łączenia, import scen z serwera na tym komputerze, znak ciągłego ruchu (L5), paczka Flatpak. Zawiera też zmiany 26.12.11 („Pójdzie natywnie?”, alert OUT na osi czasu) – znacznik `v26.12.11` został bez wydania, bo GitHub nie przydzielił maszyny macOS arm64. Historia – [CHANGELOG.md](../CHANGELOG.md).
 
 Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri 2 (Linux, Windows, macOS) od 0.3.0 (2026-11-07). Plan źródłowy: `../VizRS CG System/docs/plany/PLAN-artist-osobny.md`. Plany strony Artist – [docs/README.md](README.md) (otwarte i zamknięte osobno); numeracja wydań rok.miesiąc.rewizja; wersje sąsiadów – `ZGODNOSC.md` w [sdorpl/VizRS](https://github.com/sdorpl/VizRS/blob/main/ZGODNOSC.md).
 
 ## Następne zadanie
 Jeden spis prac w kolejności. Szczegóły – w planie albo w [LUKI.md](LUKI.md); tu tylko kolejność i stan. Kolejność w całym pakiecie – sdorpl/VizRS [PLAN-domkniecie.md](https://github.com/sdorpl/VizRS/blob/main/PLAN-domkniecie.md).
 
-0. **Wydanie** z zawartością 26.12.11 i poprawką `serde_json` (wyżej).
-1. **L5** – wskaźnik scen z ciągłym ruchem w stanie ustalonym (`blink`, pętla, efekt tła, ticker `crawl`, wideo), kosztownych na kanale z Chromium (`../VizRS CG System/docs/plany/PLAN-lekkie-output.md` L5, LUKI CG System #20). Miejsce w UI – do decyzji: osobny znaczek albo część pigułki i okienka „Pójdzie natywnie?” (S22).
-2. **LUKI #12** – „zapisz serwer bez łączenia” w oknie połączenia (tylko Artist).
-3. **LUKI #8** – przywracanie kopii zapasowej magazynu w oknie (serwer ma już `/api/backups`).
-4. **LUKI #13** – paczki Windows i macOS sprawdzone ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis paczek – osobna decyzja.
-5. **LUKI #11** – zmieniony zasób o tej samej nazwie przy wysyłce: zmiana styku (skrót pliku z serwera) po obu stronach.
-6. **LUKI #4** – położenie okna na Waylandzie: system nie podaje położenia, zapamiętany jest tylko rozmiar; do sprawdzenia, co da się zrobić w granicach Waylanda (na X11 działa).
-7. **LUKI #10** – przeniesienie scen zrobionych wcześniej w Artist na serwerze (`~/.local/share/vizrs`) do katalogu okna; dziś obejście `--data` albo paczka `.cgpack`.
-8. **LUKI #5** – paczka Flatpak obok AppImage, `.deb` i `.rpm`.
+1. **LUKI #13** – paczki Windows i macOS sprawdzone ręcznie na czystym systemie, także wygląd natywny (S11: ciemny pasek tytułu, TaskDialog/NSAlert, menu macOS, paski Fluent); podpis paczek – osobna decyzja.
+
+Położenie okna na Waylandzie (LUKI #4) to ograniczenie systemu – nie ma tu nic do zrobienia w programie.
 
 **Do decyzji:** `/artist` w serwerze ze strony z wydań Artist zamiast zamrożonej (PLAN-artist-osobny §7 pkt 2); usunięcie `/artist` z serwera – T3, wydanie 3.0 CG System.
 

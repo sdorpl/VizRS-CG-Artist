@@ -94,7 +94,7 @@ Błędne argumenty: komunikat na stderr, kod wyjścia 1.
 
 | Menu | Pozycje |
 |---|---|
-| Plik | Nowe okno (CmdOrCtrl+Shift+N) · Nowa scena · Importuj… (CmdOrCtrl+O) · Zapisz (Ctrl+S) · Eksportuj scenę (.cgpack)… · Paczka .cgpack… · Wyślij na serwer… · Połącz z serwerem… (CmdOrCtrl+Shift+K) · Zamknij okno (CmdOrCtrl+W) · Zakończ (Linux: Ctrl+Q; Windows: bez skrótu – Alt+F4 zamyka okno) |
+| Plik | Nowe okno (CmdOrCtrl+Shift+N) · Nowa scena · Importuj… (CmdOrCtrl+O) · Zapisz (Ctrl+S) · Eksportuj scenę (.cgpack)… · Paczka .cgpack… · Wyślij na serwer… · Kopie zapasowe… (§12) · Importuj sceny z serwera na tym komputerze… (§5) · Połącz z serwerem… (CmdOrCtrl+Shift+K) · Zamknij okno (CmdOrCtrl+W) · Zakończ (Linux: Ctrl+Q; Windows: bez skrótu – Alt+F4 zamyka okno) |
 | Edycja | Cofnij (Ctrl+Z) · Ponów (Ctrl+Y) · Duplikuj (Ctrl+D) · Usuń (Delete) |
 | Widok | Dopasuj kanwę (Shift+1) · Kanwa 100% (Shift+2) · Kanwa do zaznaczenia (Shift+3) · Panel drzewa (Ctrl+1) · Panel właściwości (Ctrl+2) · Oś czasu (Ctrl+3) · Tylko kanwa (Tab) · Znaczki „Pójdzie natywnie?” (włącza / wyłącza, §4.1) · Powiększ interfejs (CmdOrCtrl+=) · Pomniejsz interfejs (CmdOrCtrl+−) · Interfejs 100% (CmdOrCtrl+0) · Język · Language · Wczytaj ponownie (F5; przy niezapisanych zmianach najpierw pytanie) · Pełny ekran (F11) · Narzędzia deweloperskie (tylko z `VIZRS_DEVTOOLS=1`) |
 | Scena | Odtwórz / zatrzymaj (Spacja) · Dodaj marker (M) |
@@ -106,6 +106,7 @@ Kanał VizRS CG Playout (`renderer: auto`) rysuje scenę rendererem natywnym `vi
 - **Pigułka na pasku stanu** dla otwartej sceny: „natywnie” (zielona) albo „Chromium (n)” (pomarańczowa, n – liczba powodów). Klik otwiera okienko.
 - **Lista scen** (górny pasek): przy scenie, która pójdzie przez Chromium, dopisek „▲ Chromium (n)”.
 - **Okienko „Pójdzie natywnie?”**: powody dla bieżącej sceny (element i powód: preset ruchu wejścia/wyjścia, efekt tekstu, pętla uwagi, efekt tła, obraz w formacie innym niż PNG/JPEG/WebP, ticker w nieobsłużonym trybie, font spoza fontów kanału) i całe show („n/m scen natywnie”) z powodami pozostałych scen; klik w powód zaznacza element (w innej scenie – najpierw ją otwiera, z pytaniem o niezapisane zmiany). Podaje wersję VizRS CG System, według której sprawdza, i źródło fontów.
+- **Ciągły ruch** (plan `PLAN-lekkie-output.md` L5 w CG System): scena, w której coś rusza się także wtedy, gdy grafika stoi na wizji (miganie, pętla uwagi, efekt tła, ticker przewijany, wideo), ma na liście scen znak „↻”, na pigułce dopisek „· ciągły ruch”, a w okienku listę takich elementów. Kanał rysuje wtedy każdą klatkę od nowa – najwięcej kosztuje to przez Chromium. Liczy to strona (`steadyMotion`), bez pytania okna.
 - **Kiedy:** po otwarciu i po zapisie sceny – wynik dotyczy wersji zapisanej (przy niezapisanych zmianach okienko o tym uprzedza). Sprawdza okno (`POST /api/native`, §12), bez sieci przy pracy lokalnej.
 - **Wyłączenie:** Widok → Znaczki „Pójdzie natywnie?” (zapamiętywane w stronie, `localStorage` `vizrs.nativeCheck`). Scena przez Chromium nie jest błędem – znaczek nie blokuje zapisu ani wysyłki.
 
@@ -200,6 +201,7 @@ Plan: `../VizRS CG System/docs/plany/PLAN-jeden-ruch.md` (J1–J4). Format sceny
   albo **Pomiń**; nowa scena dostaje `id` z paczki (późniejsza **⇧ Wyślij** i ponowny import rozpoznają ją bez duplikatu). W pracy
   na serwerze plan obejmuje też strony (numer, nowy numer, przesunięcie, pominięcie); w pracy lokalnej strony pomija – zaimportuje je
   Trio z tej samej paczki. Po imporcie lista scen jest wczytywana od nowa (zaktualizowana scena nie dubluje się na liście).
+- **Sceny z serwera na tym komputerze** (Plik → Importuj sceny z serwera na tym komputerze…): sceny zrobione dawniej w Artist na serwerze `vizrs` uruchamianym na tym samym komputerze. Okno czyta jego domyślny katalog danych (Linux `~/.local/share/vizrs`; `src/legacy.rs`, tylko odczyt), składa paczkę z grafikami i czcionkami i pokazuje zwykły plan importu. Danych serwera nie zmienia, serwer może działać. Gdy katalogu nie ma – komunikat.
 - **Własne czcionki i grafiki** (⤒ przy polu, „＋ Wgraj i dołącz”, przeciągnięcie, skojarzenie, import paczki) trafiają do zasobów
   wg reguł plików paczki z CG System (`cgpack.assetPlacer`, DOKUMENTACJA CG System §8.7): nazwa jak na serwerze, czcionka już wgrana
   (ta sama treść, pod dowolną nazwą) nie powstaje drugi raz – element dostaje istniejącą, nic nie jest nadpisywane (zajęta nazwa,
@@ -234,6 +236,8 @@ Po przełączeniu na serwer zdalny (lub dołączeniu do serwera `vizrs` na katal
 
 Uruchomione jako `connect` (bez `--connect` i bez zapisanego łączenia przy uruchomieniu) okno nie ma jeszcze serwera:
 nagłówek pokazuje „Teraz: nie połączono”, a prośba kolejnego uruchomienia tylko wysuwa okno połączenia. Zamknięcie okna bez wyboru kończy program.
+
+Przycisk **Zapisz bez łączenia** dopisuje adres i token do listy bez łączenia się i bez zamykania okna – wystarcza do wysyłki z pracy lokalnej (§13). Serwera nie sprawdza; wymaga „zapamiętaj token”, żeby zapisać token.
 
 Przycisk **Praca lokalna (bez serwera)** wraca do magazynu lokalnego (albo do `vizrs` pracującego na katalogu danych).
 
@@ -293,16 +297,18 @@ npx --yes @tauri-apps/cli@2 build
 ```
 
 Paczki instalacyjne generowane przez bundler:
-- **Linux:** `.deb`, `.rpm`, `AppImage` (wymaga Ubuntu 22.04+ / WebKitGTK 4.1). W paczkach zawarty jest wpis menu z szablonu `linux/desktop.hbs`, skojarzenia `.cgpack` i plik typów MIME `packaging/pl.vizrs.CgArtist.xml`.
+- **Linux:** `.deb`, `.rpm`, `AppImage` (wymaga Ubuntu 22.04+ / WebKitGTK 4.1); `.flatpak` – niżej. W paczkach zawarty jest wpis menu z szablonu `linux/desktop.hbs`, skojarzenia `.cgpack` i plik typów MIME `packaging/pl.vizrs.CgArtist.xml`.
 - **Windows:** instalator NSIS (`.exe`) oraz pakiet `.msi` (WebView2).
 - **macOS:** obraz dysku `.dmg` – `_aarch64.dmg` (Apple Silicon) i `_x64.dmg` (Intel, od 26.12.1); wymaga macOS 11.0+, WKWebView.
+
+**Flatpak:** `tools/flatpak.sh PACZKA.deb WYNIK.flatpak` układa pliki z gotowej paczki `.deb` w paczce Flatpak `pl.vizrs.CgArtist` (sam program `flatpak`, bez kompilacji; przy budowie potrzebny runtime `org.gnome.Platform//50` z Flathuba). U użytkownika runtime instaluje się razem z paczką. Dane, zapisane serwery i logi leżą w `~/.var/app/pl.vizrs.CgArtist/`, osobno od `.deb` i AppImage – sceny między nimi przenosi `.cgpack`. Uprawnienia: sieć, ekran, GPU i katalog domowy (pliki przeciągnięte i podane w wierszu poleceń).
 
 Strona Artist leży w `web/`. `artist.html` (z modułami skryptu w `web/editor/`), `native.js` i `native.css` rozwija to repo; reszta (moduły rysowania, `ui.css`, `vizrs-ui.css` – wspólny rdzeń wyglądu rodziny VizRS, wzór: panel VizRS CG Playout –, fonty i `fonts.css`)
 to kopie z VizRS CG System – `tools/sync-cg.sh [katalog-CG]` kopiuje, `tools/sync-cg.sh --check` sprawdza identyczność
 (CI pobiera CG System w wersji z `web/CG_SYSTEM`). Zmiana rysowania zawsze najpierw w CG System.
 
 Bramka przed commitem: `tools/sync-cg.sh --check`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --release`.
-Testy jednostkowe: `cargo test` (52/52).
+Testy jednostkowe: `cargo test`.
 
 CI (`.github/workflows/ci.yml`; wypchnięcie na `main`, PR, ręcznie; wywoływany też przez `release.yml`):
 - `gate`: Ubuntu 22.04 – sprawdzenie modułów CG System, fmt, clippy, `cargo test`,
@@ -352,6 +358,8 @@ który podaje stronę z binarki (`web/`) i jako pośrednik (`src/local.rs`: `pro
 | `GET /events` | zdarzenia zmian (`text/event-stream`) dla wszystkich okien Artist |
 | `GET /health` | `instance` blokady – bez sekretu (sprawdza go `vizrs`) |
 | `GET/PUT /native/clip` | schowek elementów wspólny dla okien (instancji; także w pośredniku): plik `artist-clip.json` w katalogu stanu, obiekt JSON z listą `nodes`, do 16 MB (więcej → 413, inny kształt → 400); `GET` pustego albo uszkodzonego – `null` |
+| `GET /api/backups`, `POST /api/backups/restore/<nazwa>` | kopie zapasowe show od najnowszej: `[{"name", "time" (ms), "scenes"}]` (`scenes: null` – plik uszkodzony); przywrócenie kopii |
+| `GET /api/legacy/show`, `GET /api/legacy/assets/<nazwa>` | sceny i pliki serwera `vizrs` z tego komputera, tylko odczyt (§5): `{"dir", "scenes", "assets"}`; brak katalogu → 404 |
 | `GET /api/deploy/servers`, `POST /api/deploy/check`, `POST /api/deploy` | wysyłka scen na serwer (§13) |
 | `POST /api/native` | „pójdzie natywnie?” (S22, `src/native.rs`; także w pośredniku – odpowiada okno, nie serwer): treść `{"scenes":[…]}` (scena albo całe show, do 1000 scen; inny kształt → 400), odpowiedź `{"cg", "fonts", "native", "total", "scenes":[{"id", "name", "native", "issues"}]}`. Sprawdzenie to `vizrs_model::native::check_scene` z VizRS CG System w wersji `cg` – ta sama lista braków co `vizrs-render check` (powód: `node`, `label`, `kind` – `motion|image|ticker|font`, `slot` – część ruchu, `arg`). Rodziny fontów: przy pracy na serwerze z jego `GET /api/fonts` (`"fonts":"server"`), lokalnie albo gdy serwer jej nie poda – fonty pakietu wbudowane w okno (`"fonts":"window"`) |
 
@@ -362,6 +370,8 @@ który podaje stronę z binarki (`web/`) i jako pośrednik (`src/local.rs`: `pro
 - **Blokada katalogu:** `.vizrs.lock` w formacie serwera (`pid`, `addr`, `instance`, `app: "vizrs-cg-artist"`). Serwer `vizrs`
   nie wystartuje na katalogu otwartym w Artist; po awarii martwą blokadę rozpoznaje po `/health`.
 - **Zapis:** `show.json` atomowo; przed zapisem kopia `kopie/show-<czas>.json` najwyżej co 5 min, ostatnie 20.
+  Przywrócenie: Plik → Kopie zapasowe… – kopia zastępuje wszystkie sceny, a obecny stan najpierw trafia do nowej kopii.
+  Sceny inne niż obecne dostają wyższy `rev`, więc okno z otwartą nowszą wersją dostanie konflikt, a nie cicho nadpisze kopię.
   Uszkodzony `show.json` = komunikat przy starcie, plik nie jest nadpisywany.
 - **Walidacja:** zapis sceny i import show – pełna walidacja serwera z crate'u `vizrs-model` (VizRS CG System, zależność git
   z tagiem; te same komunikaty co przy wysyłce); odczyt `show.json` przy starcie – kontrola podstawowa (typy, długości, rozmiar
@@ -373,8 +383,7 @@ Praca lokalna → serwer `vizrs` (studio, VPS), z którego Trio wydaje grafikę:
 (przy pracy na serwerze przycisku nie ma – zapis od razu zmienia scenę na serwerze).
 
 - **Serwery:** tylko z listy zapisanych w oknie „Połącz z serwerem”; token bierze okno z `connections.json` („zapamiętaj token”),
-  strona widzi tylko adresy. Dodanie serwera: Połącz z serwerem → adres, token, „zapamiętaj token” → Połącz, potem w tym samym
-  oknie **Praca lokalna**. Ostatnio wybrany serwer strona pamięta (`localStorage`).
+  strona widzi tylko adresy. Dodanie serwera: Połącz z serwerem → adres, token, „zapamiętaj token” → **Zapisz bez łączenia**. Ostatnio wybrany serwer strona pamięta (`localStorage`).
 - **Sprawdzenie** (`/api/deploy/check`, przy każdej zmianie wyboru): stan każdej sceny na serwerze – te same nazwy co plan importu
   paczki: *nowa* (`new`), *bez zmian* (`same` – serwer bez zmian od ostatniej wysyłki albo scena na serwerze ma tę samą treść, np. po
   imporcie paczki), *zmieniona na serwerze od ostatniej wysyłki* (`changed`), *na serwerze jest scena o tym id, niewysłana stąd*
@@ -385,9 +394,13 @@ Praca lokalna → serwer `vizrs` (studio, VPS), z którego Trio wydaje grafikę:
   serwerze w międzyczasie, serwer odpowiada 409 – scena czeka na zaznaczenie **nadpisz** (wysyłka bez rewizji). Zasoby sceny
   (`cgpack.sceneAssets`) idą przed sceną wg reguł plików paczki (`deploy::Placer`, ta sama kolejność co `cgpack.assetPlacer`):
   czcionka już obecna na serwerze (ta sama treść) nie jest wysyłana drugi raz, plik o tej samej nazwie i treści jest pomijany,
-  nic nie jest nadpisywane – zajęta nazwa z inną treścią → `nazwa_2.ext` (a przy ponownej wysyłce ta sama kopia, nie kolejna).
+  nic nie jest nadpisywane bez zgody – zajęta nazwa z inną treścią → `nazwa_2.ext` (a przy ponownej wysyłce ta sama kopia, nie kolejna).
   Odnośniki w scenie na serwerze wskazują plik na serwerze (także zakodowane w adresie, `/assets/Moja%20Czcionka.ttf`); scena lokalna
   zostaje bez zmian. Przypadki reguł plików sprawdza test na wspólnych wektorach z CG System (`tests/cgpack-placer.json`).
+- **Pliki o innej treści na serwerze** (np. zmienione logo): serwer od VizRS CG System 26.12.10 podaje skróty plików
+  (`GET /api/assets?hash=1`), więc sprawdzenie wymienia takie pliki razem z innymi scenami i stronami, które ich używają (`changed`).
+  **nadpisz** przy pliku zastępuje go pod tą samą nazwą (`replace` w `POST /api/deploy`); wyjścia pokażą nowy plik do minuty później
+  (pamięć podręczna). Starszy serwer: listy nie ma, plik idzie pod nową nazwą jak dotąd.
 - Raport: wysłane sceny i zasoby, pominięte (już na serwerze), pliki zapisane na serwerze pod inną nazwą, konflikty i błędy serwera (walidacja `validate.rs`).
 - Klient: HTTP/1.1 przez `ureq` z TLS rustls (`src/client.rs`), `http://` i `https://`, token w `Authorization: Bearer`, odpowiedź do 64 MB, 20 s na żądanie, bez przekierowań (czysty Rust, jednakowy na Linux, Windows i macOS).
 

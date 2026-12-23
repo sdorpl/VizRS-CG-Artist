@@ -4086,7 +4086,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vizrs-cg-artist"
-version = "26.12.11"
+version = "26.12.12"
 dependencies = [
  "getrandom 0.3.4",
  "serde_json",
@@ -4101,8 +4101,8 @@ dependencies = [
 
 [[package]]
 name = "vizrs-model"
-version = "26.12.9"
-source = "git+https://github.com/sdorpl/VizRS-CG-System?tag=v26.12.9#931a127630f5eccc048922b3af865048845ccc85"
+version = "26.12.10"
+source = "git+https://github.com/sdorpl/VizRS-CG-System?tag=v26.12.10#d3b7213b9f1f2261430106d24f3ddc1ab1d82cfc"
 
 [[package]]
 name = "vswhom"

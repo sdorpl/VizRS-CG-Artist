@@ -18,7 +18,12 @@ if (process.platform === 'linux' && !process.env.CI && !process.env.VIZRS_E2E_XV
   && spawnSync('sh', ['-c', 'command -v xvfb-run && command -v dbus-run-session'], { stdio: 'ignore' }).status === 0) {
   const env = { ...process.env, VIZRS_E2E_XVFB: '1' };
   delete env.WAYLAND_DISPLAY;
+  // własny XDG_RUNTIME_DIR: portal dokumentów z prywatnej sesji D-Bus odmontowałby /run/user/<uid>/doc użytkownika
+  // (nowe programy Flatpak przestają się wtedy uruchamiać)
+  const runtime = env.XDG_RUNTIME_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vizrs-e2e-run-'));
   const r = spawnSync('dbus-run-session', ['--', 'xvfb-run', '-a', '-s', '-screen 0 1920x1080x24', process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit', env });
+  spawnSync('fusermount3', ['-u', path.join(runtime, 'doc')], { stdio: 'ignore' });
+  fs.rmSync(runtime, { recursive: true, force: true });
   process.exit(r.status ?? 1);
 }
 // okna w teście po polsku (lang.rs: VIZRS_LANG wygrywa z językiem systemu, a CI ma en-US); dziedziczą je procesy potomne
@@ -637,6 +642,18 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
         ok(saved.servers?.[0]?.url === `http://127.0.0.1:${RPORT}` && saved.servers?.[0]?.token === TOKEN, 'serwer i token na liście zapisanych', saved);
         if (fs.existsSync(file)) ok((fs.statSync(file).mode & 0o077) === 0, 'lista zapisanych tylko dla właściciela');
         ok(!fs.existsSync(path.join(tmp, 'local', 'show.json')), 'połączenie zdalne nie zakłada magazynu lokalnego');
+        // 4b. „Zapisz bez łączenia” (LUKI #12): serwer na liście, okno połączenia zostaje, token poza stroną
+        const sv = run(['connect', '--data', path.join(tmp, 'local')], write('saveonly.js', `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const $ = (i) => document.getElementById(i);
+  if (document.title !== 'Połącz z serwerem') return;
+  $('url').value = 'http://127.0.0.1:9'; $('token').value = 'zapisany-token-123'; $('keep').checked = true; $('saveOnly').click();
+  for (let i = 0; i < 50 && !$('err').textContent; i++) await sleep(100);
+  (window.__vizrsPost || window.ipc.postMessage)('probe:' + JSON.stringify({ msg: $('err').textContent, list: [...document.querySelectorAll('.srv .u')].map((x) => x.textContent), go: $('go').disabled, token: $('token').value, over: document.documentElement.scrollHeight - innerHeight }));
+})();`), 'saveonly');
+        const after = JSON.parse(fs.readFileSync(file, 'utf8')).servers;
+        ok(/Zapisano/.test(sv.msg || '') && sv.list?.[0] === 'http://127.0.0.1:9' && sv.list.length === 2 && !sv.go && !sv.token, 'zapis serwera bez łączenia: okno zostaje, lista odświeżona', sv);
+        ok(after[0].url === 'http://127.0.0.1:9' && after[0].token === 'zapisany-token-123' && after[1].token === TOKEN, 'zapis bez łączenia: serwer i token w pliku, poprzedni zostaje', after.map((x) => x.url));
+        fs.writeFileSync(file, JSON.stringify(saved)); // dalej tylko prawdziwy serwer (okno wysyłki wybiera pierwszy z listy)
         // 5b. --connect ze złym tokenem: okno połączenia z adresem i powodem (dawniej pusty edytor z błędem „wymagany token”);
         //     --connect bez --token bierze token zapisany dla tego adresu (krok 4)
         const BADP = write('badtok.js', `(async () => {
@@ -692,9 +709,9 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
   const box = document.querySelector('#deployDlg [data-row="dep1"] input');
   box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
   for (let i = 0; i < 50 && !document.querySelector('#deployDlg [data-row="dep1"] .dpSt')?.textContent; i++) await sleep(100);
-  r.dialog = document.querySelector('#deployDlg [data-row="dep1"] .dpSt')?.textContent;`);
+  r.dialog = document.querySelector('#deployDlg [data-row="dep1"] .dpSt')?.textContent; r.msg = document.querySelector('#dpMsg')?.textContent;`);
         ok(d2.status === 'changed' && d2.plain?.conflict === true && d2.over?.ok && d2.after === 'same', 'wysyłka: zmiana na serwerze = konflikt; „nadpisz” zastępuje', d2);
-        ok(/bez zmian na serwerze/.test(d2.dialog || ''), 'okno „Wyślij na serwer” (menu) pokazuje stan sceny', d2.dialog);
+        ok(/bez zmian na serwerze/.test(d2.dialog || ''), 'okno „Wyślij na serwer” (menu) pokazuje stan sceny', { dialog: d2.dialog, msg: d2.msg });
         // reguły plików paczki: zajęta nazwa z inną treścią → nazwa_2 i przepisany odnośnik; ponowna wysyłka – bez kolejnej kopii
         await new Promise((res) => {
           const req = http.request(`${SRV}/api/assets?name=tlo.png`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Length': 5 } }, (r) => { r.resume(); r.on('end', res); });
@@ -706,18 +723,72 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
   r.first = (await j('POST', '/api/deploy', { server: '${SRV}', scenes: [{ id: 'dep2', assets: ['tlo.png'] }] })).results?.[0];
   await j('PUT', '/api/scenes/dep2', { ...(await j('GET', '/api/show')).scenes.find((x) => x.id === 'dep2'), name: 'Tło 2' });
   r.again = (await j('POST', '/api/deploy', { server: '${SRV}', scenes: [{ id: 'dep2', assets: ['tlo.png'] }] })).results?.[0];
+  await j('PUT', '/api/scenes/dep3', { name: 'Druga z tłem', layer: 'main', nodes: [{ id: 'i', type: 'image', props: { src: 'tlo.png' } }] }); // dla deploy4: strona czyta sceny przy starcie
   r.local = (await j('GET', '/api/show')).scenes.find((x) => x.id === 'dep2')?.nodes[0].props.src;`);
         const remote2 = await new Promise((res) => http.get(`${SRV}/api/show`, { headers: { Authorization: `Bearer ${TOKEN}` } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(JSON.parse(b))); }));
         const old = await new Promise((res) => http.get(`${SRV}/assets/tlo.png`, { headers: { Authorization: `Bearer ${TOKEN}` } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(b)); }));
         ok(d3.first?.ok && d3.first.renamed?.[0]?.[1] === 'tlo_2.png' && remote2.scenes.find((x) => x.id === 'dep2')?.nodes[0].props.src === 'tlo_2.png' && old === 'STARE' && d3.local === 'tlo.png',
           'wysyłka: zajęta nazwa → tlo_2.png na serwerze, odnośnik przepisany, stary plik i scena lokalna bez zmian', { d3, old, src: remote2.scenes.find((x) => x.id === 'dep2')?.nodes[0].props.src });
         ok(d3.again?.ok && !d3.again.uploaded.length && d3.again.skipped?.[0] === 'tlo_2.png', 'ponowna wysyłka używa tlo_2.png (bez tlo_3.png)', d3.again);
+        // plik o innej treści (D12, serwer ze skrótami): sprawdzenie podaje go i jego użycie, „nadpisz” zastępuje pod tą samą nazwą
+        const hashed = await new Promise((res) => http.get(`${SRV}/api/assets?hash=1`, { headers: { Authorization: `Bearer ${TOKEN}` } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(JSON.parse(b).some((x) => x.sha256))); }));
+        if (hashed) {
+          const d4 = dep('deploy4', `
+  r.changed = (await j('POST', '/api/deploy/check', { server: '${SRV}', scenes: ['dep3'], assets: ['tlo.png', 'logo-wysylka.png'] })).changed;
+  window.__vizrsCmd('deploy');
+  for (let i = 0; i < 50 && !document.querySelector('#deployDlg [data-row="dep3"]'); i++) await sleep(100);
+  document.querySelectorAll('#deployDlg #dpList input').forEach((c) => { c.checked = c.value === 'dep3'; });
+  document.querySelector('#deployDlg [data-row="dep3"] input').dispatchEvent(new Event('change', { bubbles: true }));
+  for (let i = 0; i < 50 && !document.querySelector('#dpFiles .dpRep'); i++) await sleep(100);
+  const c = document.querySelector('#dpFiles .dpRep'); r.file = c?.value; r.def = c?.checked;
+  if (c) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
+  await sleep(300); r.still = !!document.querySelector('#dpFiles .dpRep:checked');
+  document.querySelector('#dpGo').click();
+  for (let i = 0; i < 50 && !document.querySelector('#rep'); i++) await sleep(100);
+  r.report = document.querySelector('#rep')?.textContent;`);
+          const now = await new Promise((res) => http.get(`${SRV}/assets/tlo.png`, { headers: { Authorization: `Bearer ${TOKEN}` } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(b)); }));
+          ok(d4.changed?.length === 1 && d4.changed[0].name === 'tlo.png' && d4.file === 'tlo.png' && d4.def === false, 'wysyłka: plik o innej treści na serwerze na liście, „nadpisz” domyślnie wyłączone', d4);
+          ok(d4.still && now === 'NOWE' && /zastąpiono na serwerze: tlo\.png/.test(d4.report || ''), 'wysyłka: „nadpisz” zastępuje plik pod tą samą nazwą', { d4, now });
+        } else console.log('POMINIĘTO „nadpisz plik” – vizrs bez skrótów zasobów (przed 26.12.10)');
       } finally {
         remote.kill();
       }
     } else {
       console.log(`POMINIĘTO kroki z serwerem – brak ${BIN}`);
     }
+
+    // 4c. kopie zapasowe magazynu (LUKI #8) i sceny serwera z tego komputera (LUKI #10): komendy menu, okienka, wynik w show.json
+    const bdata = path.join(tmp, 'kopie'), old = path.join(tmp, 'share', 'vizrs');
+    fs.mkdirSync(path.join(old, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(old, 'show.json'), JSON.stringify({ rev: 3, scenes: [{ id: 'stara', name: 'Belka z serwera', rev: 2, layer: 'main', nodes: [{ id: 'i', type: 'image', props: { src: 'herb.png' } }] }], pages: [] }));
+    fs.writeFileSync(path.join(old, 'assets', 'herb.png'), 'HERB');
+    const bk = run(['--data', bdata], write('kopie.js', `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 50 && document.querySelector('#conn')?.textContent !== 'połączono'; i++) await sleep(100);
+  const put = (id, b) => fetch('/api/scenes/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const show = async () => (await (await fetch('/api/show')).json()).scenes.map((s) => s.name);
+  const until = async (f, n = 50) => { for (let i = 0; i < n; i++) { const v = await f(); if (v) return v; await sleep(100); } };
+  const r = {};
+  // potwierdzenie to okno systemu (poza stroną): odpowiedź „pierwszy przycisk” jak z okna; plan importu – okienko strony
+  const answer = window.__vizrsDialog; window.__vizrsDialog = (id) => answer(id, 0); // ekran wirtualny zamyka je od razu (= anuluj)
+  const yes = setInterval(() => { for (let id = 1; id < 5; id++) answer(id, 0); document.querySelector('[data-x="go"]')?.click(); }, 100);
+  await put('k1', { name: 'Pierwsza', layer: 'main', nodes: [] });
+  await put('k1', { name: 'Zmieniona', layer: 'main', nodes: [] });
+  window.__vizrsCmd('backups');
+  const b = await until(() => document.querySelector('#backupsDlg [data-backup]'));
+  r.backup = !!b; b?.click();
+  r.restored = !!(await until(async () => (await show()).includes('Pierwsza')));
+  r.copies = (await (await fetch('/api/backups')).json()).length;
+  await sleep(500);
+  window.__vizrsCmd('legacy');
+  r.imported = !!(await until(async () => (await show()).includes('Belka z serwera')));
+  r.asset = await (await fetch('/assets/herb.png')).text();
+  clearInterval(yes);
+  (window.__vizrsPost || window.ipc.postMessage)('probe:' + JSON.stringify(r));
+})();`), 'kopie');
+    ok(bk.backup && bk.restored && bk.copies === 2, 'kopie zapasowe: menu → lista → „Przywróć” wraca do starszych scen, obecny stan w nowej kopii', bk);
+    ok(bk.imported && bk.asset === 'HERB', 'import scen z danych serwera na tym komputerze: scena z plikiem', bk);
+    ok(JSON.parse(fs.readFileSync(path.join(old, 'show.json'), 'utf8')).rev === 3, 'import z serwera niczego tam nie zmienia');
 
     // 5. `connect` → „Praca lokalna (bez serwera)”
     const lp = run(['connect', '--data', path.join(tmp, 'local2')], write('connlocal.js', `(async () => {

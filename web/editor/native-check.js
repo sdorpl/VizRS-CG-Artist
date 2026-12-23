@@ -3,6 +3,8 @@
 // vizrs_model::native z VizRS CG System, ta sama lista braków co `vizrs-render check`); tu tylko wynik w UI: znaczek
 // na liście scen, pigułka na pasku stanu, okienko z powodami (klik – zaznacza element). Przeliczenie po otwarciu i zapisie
 // sceny (wynik dotyczy wersji zapisanej), nie przy każdej zmianie. Wyłączenie: menu Widok (komenda `nativeCheck`).
+// Obok – „ciągły ruch” (L5 z PLAN-lekkie-output w CG System): elementy, które ruszają się także wtedy, gdy grafika stoi
+// na wizji; liczy je sama strona (`steadyMotion`).
 
 import { html, setHtml } from '/dom.js';
 import { ANIM_LABELS, BG_LABELS, LOOP_LABELS, textLabel } from '/motion.js';
@@ -17,10 +19,36 @@ let seq = 0;
 
 const entry = (id) => result?.scenes.find((s) => s.id === id);
 
-/** Dopisek do pozycji sceny na liście scen (`renderSceneSel`): tylko sceny, które pójdą przez Chromium. */
+/** Wideo w elemencie „obraz” – ten sam warunek co w renderer.js. */
+const VIDEO_RE = /\.(mp4|webm|mov)$/i;
+const active = (type) => !!type && type !== 'none';
+
+/**
+ * Elementy w ciągłym ruchu w stanie ustalonym: miganie, pętla uwagi, efekt tła, ticker przewijany, wideo.
+ * Zwraca [{ node, label, kind: 'blink'|'loop'|'bg'|'ticker'|'video', arg }] – element z kilkoma ruchami ma kilka pozycji.
+ */
+export function steadyMotion(sc) {
+  const out = [];
+  const walk = (nodes) => {
+    for (const n of nodes || []) {
+      const p = n.props || {}, add = (kind, arg = '') => out.push({ node: n.id, label: n.name || n.id, kind, arg });
+      if (Number(p.blink) > 0 || n.anim?.blink?.some((k) => Number(k.v) > 0)) add('blink');
+      if (active(n.motion?.loop?.type)) add('loop', n.motion.loop.type);
+      if (active(n.motion?.bg)) add('bg', n.motion.bg);
+      if (n.type === 'ticker' && (p.tickerMode || 'crawl') === 'crawl') add('ticker');
+      if (n.type === 'image' && VIDEO_RE.test(p.src || '')) add('video', p.src);
+      walk(n.children);
+    }
+  };
+  walk(sc?.nodes);
+  return out;
+}
+
+/** Dopisek do pozycji sceny na liście scen (`renderSceneSel`): sceny przez Chromium i sceny z ciągłym ruchem (↻). */
 export function sceneMark(s) {
-  const e = on && entry(s.id);
-  return e && !e.native ? `  ·  ▲ Chromium (${e.issues.length})` : '';
+  if (!on) return '';
+  const e = entry(s.id);
+  return (e && !e.native ? `  ·  ▲ Chromium (${e.issues.length})` : '') + (steadyMotion(s).length ? '  ·  ↻' : '');
 }
 
 /** Przelicza wynik dla całego show (sceny zapisane) i odświeża znaczki; błąd albo starsze okno – znaczki znikają. */
@@ -42,7 +70,10 @@ function render() {
   el.hidden = !e;
   if (!e) return;
   el.className = 'pill ' + (e.native ? 'ok' : 'warn');
-  el.textContent = e.native ? 'natywnie' : `Chromium (${e.issues.length})`; // kropkę stanu daje .pill.ok / .pill.warn
+  const n = e.issues.length, moving = steadyMotion(scenes.find((s) => s.id === scene.id)).length > 0;
+  // kropkę stanu daje .pill.ok / .pill.warn
+  if (e.native) el.textContent = moving ? 'natywnie · ciągły ruch' : 'natywnie';
+  else el.textContent = moving ? `Chromium (${n}) · ciągły ruch` : `Chromium (${n})`;
   el.title = e.native
     ? 'W kanale VizRS CG Playout scena pójdzie rendererem natywnym (bez przeglądarki). Klik – szczegóły'
     : 'W kanale VizRS CG Playout scena pójdzie przez Chromium (większe obciążenie). Klik – dlaczego';
@@ -69,9 +100,21 @@ function reason(i) {
     default: return html`<b translate="no">${i.kind} ${i.arg}</b>`;
   }
 }
-const issueRow = (sid, i) => html`<div class="item nc-issue" role="button" tabindex="0" data-scene="${sid}" data-node="${i.node}"><span class="nc-node" translate="no">${i.label}</span><span>${reason(i)}</span></div>`;
+const issueRow = (sid, i) => row(sid, i, reason(i));
+// ciągły ruch: rodzaj i nazwa presetu albo pliku
+function movement(i) {
+  switch (i.kind) {
+    case 'blink': return html`<span>Miganie</span>`;
+    case 'loop': return html`<span>${PART_LABELS.loop}</span>: <b>${LOOP_LABELS[i.arg] || i.arg}</b>`;
+    case 'bg': return html`<span>${PART_LABELS.bg}</span>: <b>${BG_LABELS[i.arg] || i.arg}</b>`;
+    case 'ticker': return html`<span>Ticker przewijany</span>`;
+    default: return html`<span>Wideo</span>: <b translate="no">${i.arg}</b>`;
+  }
+}
+const row = (sid, i, text) => html`<div class="item nc-issue" role="button" tabindex="0" data-scene="${sid}" data-node="${i.node}"><span class="nc-node" translate="no">${i.label}</span><span>${text}</span></div>`;
 // stałe teksty wstawek warunkowych (ekstraktor przekładów czyta tylko napisy najwyższego poziomu)
 const NOTE = 'Kanał VizRS CG Playout (renderer: auto) rysuje scenę rendererem natywnym, gdy obsługuje on wszystko w scenie; inaczej przez Chromium – grafika wygląda tak samo, ale mocniej obciąża procesor serwera.';
+const MOVE_NOTE = 'Te elementy ruszają się także wtedy, gdy grafika stoi na wizji, więc kanał rysuje każdą klatkę od nowa. Najwięcej kosztuje to przez Chromium. Scena bez ciągłego ruchu po wejściu prawie nie obciąża procesora.';
 const FONTS_SERVER = 'fonty z serwera', FONTS_WINDOW = 'fonty pakietu';
 
 /** Okienko z powodami: bieżąca scena i całe show (D4); klik w powód zaznacza element (inna scena – najpierw ją otwiera). */
@@ -79,6 +122,8 @@ export async function nativeDialog() {
   await refreshNative();
   if (!result) return;
   const cur = scene && entry(scene.id);
+  const moves = steadyMotion(scenes.find((s) => s.id === scene?.id));
+  const moving = scenes.filter((s) => steadyMotion(s).length).length;
   const others = result.scenes.filter((s) => !s.native && s.id !== scene?.id);
   const d = document.createElement('div');
   d.className = 'overlay';
@@ -93,6 +138,10 @@ export async function nativeDialog() {
     ${others.length
       ? html`<div class="list">${others.map((s) => html`<div class="nc-scene" translate="no">${s.name || s.id}</div>${s.issues.map((i) => issueRow(s.id, i))}`)}</div>`
       : html`<div class="dim">Pozostałe sceny – natywnie.</div>`}
+    <div class="sec">Ciągły ruch: <span>${moving}/${scenes.length}</span> scen (na liście ↻)</div>
+    ${moves.length
+      ? html`<div class="note">${MOVE_NOTE}</div><div class="list nc-moves">${moves.map((i) => row(scene.id, i, movement(i)))}</div>`
+      : html`<div class="dim">Ta scena po wejściu stoi – bez ciągłego ruchu.</div>`}
     <div class="row"><span class="grow"></span><button id="ncOk" class="acc">Zamknij</button></div>
   </div>`);
   document.body.appendChild(d);

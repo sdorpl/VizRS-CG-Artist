@@ -7,8 +7,12 @@
 //! paczki `.cgpack` (`cgpack.assetPlacer` w `web/cgpack.js`, ta sama kolejność): czcionka już obecna na serwerze
 //! (ta sama treść) nie jest wysyłana drugi raz, plik o tej samej nazwie i treści jest pomijany, nic nie jest
 //! nadpisywane (zajęta nazwa z inną treścią → `nazwa_2.ext`), a odnośniki w wysyłanej scenie wskazują plik na serwerze.
+//! Wyjątek: pliki wskazane świadomie w oknie wysyłki („nadpisz”) zastępują te na serwerze pod tą samą nazwą.
+//!
+//! Treść pliku serwera znamy ze skrótu (`GET /api/assets?hash=1`, CG System 26.12.10+). Starszy serwer skrótów nie podaje –
+//! wtedy treść jest porównywana przez pobranie, a lista zmienionych plików się nie pojawia.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -17,6 +21,8 @@ use crate::client;
 use crate::connect::Saved;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// Lista zasobów ze skrótami: serwer liczy je przy pierwszym pytaniu (do 2 GB plików).
+const HASH_TIMEOUT: Duration = Duration::from_secs(120);
 /// Największy show czytany z serwera (jak limit treści serwera).
 const MAX_SHOW: usize = 64 * 1024 * 1024;
 const MAX_SMALL: usize = 4 * 1024 * 1024;
@@ -41,7 +47,7 @@ pub fn servers() -> Value {
 pub fn server(url: &str) -> Result<Server, String> {
     let saved = Saved::load();
     if !saved.servers.iter().any(|(u, _)| u == url) {
-        return Err("serwer spoza listy zapisanych – dodaj go w Plik → Połącz z serwerem".into());
+        return Err("serwer spoza listy zapisanych – dodaj go w Plik → Połącz z serwerem → „Zapisz bez łączenia”".into());
     }
     Ok(Server {
         url: url.to_string(),
@@ -57,6 +63,17 @@ impl Server {
         body: Option<(&str, &[u8])>,
         max: usize,
     ) -> Result<client::Reply, String> {
+        self.call_for(TIMEOUT, method, path, body, max)
+    }
+
+    fn call_for(
+        &self,
+        timeout: Duration,
+        method: &str,
+        path: &str,
+        body: Option<(&str, &[u8])>,
+        max: usize,
+    ) -> Result<client::Reply, String> {
         let r = client::request(
             &self.url,
             method,
@@ -64,7 +81,7 @@ impl Server {
             self.token.as_deref(),
             body,
             max,
-            TIMEOUT,
+            timeout,
         )?;
         match r.status {
             401 => Err(if self.token.is_some() {
@@ -79,7 +96,10 @@ impl Server {
     }
 
     fn get_json(&self, path: &str, max: usize) -> Result<Value, String> {
-        let r = self.call("GET", path, None, max)?;
+        self.json_of(path, self.call("GET", path, None, max)?)
+    }
+
+    fn json_of(&self, path: &str, r: client::Reply) -> Result<Value, String> {
         if r.status != 200 {
             return Err(format!("{path}: {}", r.error()));
         }
@@ -116,8 +136,14 @@ fn status(
 }
 
 /// Sprawdzenie przed wysyłką: dla każdej sceny stan na serwerze i warstwy, na których jest na antenie.
-/// `recorded` – zapamiętane rewizje dla tego serwera (`{id: rev}`).
-pub fn check(srv: &Server, scenes: &[Value], recorded: &Value) -> Result<Value, String> {
+/// `recorded` – zapamiętane rewizje dla tego serwera (`{id: rev}`); `local` – skróty zasobów wysyłanych scen, liczone
+/// tylko dla serwera, który też je podaje. `changed` – pliki o innej treści na serwerze i co jeszcze ich tam używa.
+pub fn check(
+    srv: &Server,
+    scenes: &[Value],
+    recorded: &Value,
+    local: impl FnOnce() -> Vec<(String, String)>,
+) -> Result<Value, String> {
     let show = srv.get_json("/api/show", MAX_SHOW)?;
     let state = srv.get_json("/api/state", MAX_SMALL).unwrap_or(Value::Null);
     let assets = remote_assets(srv)?;
@@ -145,17 +171,84 @@ pub fn check(srv: &Server, scenes: &[Value], recorded: &Value) -> Result<Value, 
             })
         })
         .collect();
-    Ok(json!({ "server": srv.url, "scenes": list, "assets": assets }))
+    let sent: Vec<&str> = scenes.iter().filter_map(|s| s["id"].as_str()).collect();
+    let changed = if assets.iter().any(|a| a.sha256.is_some()) {
+        changed_assets(&local(), &assets, &show, &sent)
+    } else {
+        vec![]
+    };
+    let names: Vec<&str> = assets.iter().map(|a| a.name.as_str()).collect();
+    Ok(json!({ "server": srv.url, "scenes": list, "assets": names, "changed": changed }))
 }
 
-/// Nazwy zasobów na serwerze.
-pub fn remote_assets(srv: &Server) -> Result<Vec<String>, String> {
+/// Pliki, które na serwerze mają inną treść: `{name, scenes, pages}` – nazwy innych scen i numery stron Trio,
+/// które ich używają (nadpisanie zmieni też je).
+fn changed_assets(
+    local: &[(String, String)],
+    remote: &[RemoteAsset],
+    show: &Value,
+    sent: &[&str],
+) -> Vec<Value> {
+    let list = |k: &str| show[k].as_array().cloned().unwrap_or_default();
+    let (scenes, pages) = (list("scenes"), list("pages"));
+    local
+        .iter()
+        .filter_map(|(name, sha)| {
+            let r = remote
+                .iter()
+                .find(|r| r.name.to_lowercase() == name.to_lowercase())?;
+            if r.sha256.as_ref().is_none_or(|h| h == sha) {
+                return None;
+            }
+            let in_scenes: Vec<Value> = scenes
+                .iter()
+                .filter(|s| !s["id"].as_str().is_some_and(|id| sent.contains(&id)))
+                .filter(|s| uses_asset(s, &r.name))
+                .map(|s| s["name"].clone())
+                .collect();
+            let in_pages: Vec<Value> = pages
+                .iter()
+                .filter(|p| uses_asset(&p["values"], &r.name))
+                .map(|p| p["number"].clone())
+                .collect();
+            Some(json!({ "name": name, "scenes": in_scenes, "pages": in_pages }))
+        })
+        .collect()
+}
+
+/// Czy w wartości jest odnośnik do pliku (te same miejsca, które zmienia `rename_assets`).
+fn uses_asset(v: &Value, name: &str) -> bool {
+    let mut c = v.clone();
+    rename_assets(
+        &mut c,
+        &HashMap::from([(name.to_string(), format!("{name}\u{1}"))]),
+    );
+    c != *v
+}
+
+/// Zasób na serwerze; `sha256` – `None` przy serwerze starszym niż 26.12.10.
+pub struct RemoteAsset {
+    pub name: String,
+    pub sha256: Option<String>,
+}
+
+pub fn remote_assets(srv: &Server) -> Result<Vec<RemoteAsset>, String> {
+    let path = "/api/assets?hash=1";
+    let r = srv.call_for(HASH_TIMEOUT, "GET", path, None, MAX_SMALL)?;
     Ok(srv
-        .get_json("/api/assets", MAX_SMALL)?
+        .json_of(path, r)?
         .as_array()
         .map(|a| {
             a.iter()
-                .filter_map(|x| x["name"].as_str().map(String::from))
+                .filter_map(|x| {
+                    Some(RemoteAsset {
+                        name: x["name"].as_str()?.to_string(),
+                        sha256: x["sha256"]
+                            .as_str()
+                            .filter(|h| h.len() == 64)
+                            .map(str::to_ascii_lowercase),
+                    })
+                })
                 .collect()
         })
         .unwrap_or_default())
@@ -168,6 +261,8 @@ pub struct Sent {
     pub skipped: Vec<String>,
     /// `[nazwa lokalna, nazwa na serwerze]` – plik zapisany pod inną nazwą albo zastąpiony istniejącym.
     pub renamed: Vec<(String, String)>,
+    /// pliki serwera zastąpione na życzenie użytkownika
+    pub replaced: Vec<String>,
 }
 
 /// Serwer widziany przez reguły plików (w testach – atrapa).
@@ -220,18 +315,23 @@ fn is_font(n: &str) -> bool {
 }
 
 /// Jak umieszczono plik: `same` – był już pod tą nazwą, `reused` – ta sama treść pod inną nazwą,
-/// `new` / `renamed` – wysłany (pod tą samą / inną nazwą).
+/// `new` / `renamed` – wysłany (pod tą samą / inną nazwą), `replaced` – zastąpił plik o tej nazwie (świadome „nadpisz”).
 #[derive(Debug, PartialEq)]
 pub enum Placed {
     Same(String),
     Reused(String),
     New(String),
     Renamed(String),
+    Replaced(String),
 }
 impl Placed {
     pub fn name(&self) -> &str {
         match self {
-            Placed::Same(n) | Placed::Reused(n) | Placed::New(n) | Placed::Renamed(n) => n,
+            Placed::Same(n)
+            | Placed::Reused(n)
+            | Placed::New(n)
+            | Placed::Renamed(n)
+            | Placed::Replaced(n) => n,
         }
     }
 }
@@ -241,24 +341,55 @@ pub struct Placer<'a, R: Remote> {
     remote: &'a R,
     /// nazwa małymi literami → nazwa (Windows i macOS nie rozróżniają wielkości liter)
     taken: HashMap<String, String>,
-    /// czcionki na serwerze z treścią (wczytane przy pierwszej czcionce)
-    fonts: Option<Vec<(String, Vec<u8>)>>,
+    /// czcionki na serwerze z treścią albo skrótem (zebrane przy pierwszej czcionce)
+    fonts: Option<Vec<(String, Content)>>,
+    /// nazwa na serwerze → skrót (serwer 26.12.10+)
+    hashes: HashMap<String, String>,
+    /// nazwy (małymi literami) plików, które wolno zastąpić
+    replace: HashSet<String>,
+}
+
+/// Treść pliku na serwerze: pobrana albo znana ze skrótu.
+enum Content {
+    Data(Vec<u8>),
+    Hash(String),
+}
+impl Content {
+    fn is(&self, data: &[u8], sha: &str) -> bool {
+        match self {
+            Content::Data(d) => d == data,
+            Content::Hash(h) => h == sha,
+        }
+    }
 }
 
 impl<'a, R: Remote> Placer<'a, R> {
-    pub fn new(remote: &'a R, existing: &[String]) -> Self {
-        let taken = existing
-            .iter()
-            .map(|n| (n.to_lowercase(), n.clone()))
-            .collect();
+    pub fn new(remote: &'a R, existing: &[RemoteAsset]) -> Self {
         Placer {
             remote,
-            taken,
+            taken: existing
+                .iter()
+                .map(|a| (a.name.to_lowercase(), a.name.clone()))
+                .collect(),
             fonts: None,
+            hashes: existing
+                .iter()
+                .filter_map(|a| Some((a.name.clone(), a.sha256.clone()?)))
+                .collect(),
+            replace: HashSet::new(),
         }
     }
 
-    fn same_remote(&self, name: &str, data: &[u8]) -> bool {
+    /// Pliki, które mają zastąpić te na serwerze (zamiast trafić obok jako `nazwa_2.ext`).
+    pub fn replacing(mut self, names: &[String]) -> Self {
+        self.replace = names.iter().map(|n| n.to_lowercase()).collect();
+        self
+    }
+
+    fn same_remote(&self, name: &str, data: &[u8], sha: &str) -> bool {
+        if let Some(h) = self.hashes.get(name) {
+            return h == sha;
+        }
         // +1: klient zgłasza przekroczenie limitu już przy treści równej limitowi
         self.remote
             .get(name, data.len() + 1)
@@ -271,7 +402,9 @@ impl<'a, R: Remote> Placer<'a, R> {
         if data.is_empty() {
             return Err(format!("{from}: pusty plik"));
         }
+        let sha = vizrs_model::sha256::hex_of(data);
         let lc = want.to_lowercase();
+        let replace = self.replace.contains(&from.to_lowercase());
         let (stem, ext) = want.rsplit_once('.').unwrap_or((want.as_str(), ""));
         let (stem, ext) = (
             stem.to_string(),
@@ -291,18 +424,22 @@ impl<'a, R: Remote> Placer<'a, R> {
                     .collect();
                 let list = names
                     .into_iter()
-                    .filter_map(|n| self.remote.get(&n, MAX_FONT).map(|d| (n, d)))
+                    .filter_map(|n| match self.hashes.get(&n) {
+                        Some(h) => Some((n, Content::Hash(h.clone()))),
+                        None => self.remote.get(&n, MAX_FONT).map(|d| (n, Content::Data(d))),
+                    })
                     .collect();
                 self.fonts = Some(list);
             }
             let fonts = self.fonts.as_deref().unwrap_or_default();
             let mut hits: Vec<&String> = fonts
                 .iter()
-                .filter(|(n, d)| ext_of(n) == ext_of(&want) && d.as_slice() == data)
+                .filter(|(n, d)| ext_of(n) == ext_of(&want) && d.is(data, &sha))
                 .map(|(n, _)| n)
                 .collect();
             hits.sort_by_key(|n| n.to_lowercase() != lc); // najpierw ta sama nazwa
-            if let Some(n) = hits.first() {
+                                                          // „nadpisz”: bliźniak pod inną nazwą nie zastępuje pliku, który użytkownik kazał podmienić
+            if let Some(n) = hits.first().filter(|n| !replace || n.to_lowercase() == lc) {
                 return Ok(if n.to_lowercase() == lc {
                     Placed::Same((*n).clone())
                 } else {
@@ -312,8 +449,12 @@ impl<'a, R: Remote> Placer<'a, R> {
         }
         let mut target = want.clone();
         if let Some(cur) = self.taken.get(&lc).cloned() {
-            if !is_font(&want) && self.same_remote(&cur, data) {
+            if !is_font(&want) && self.same_remote(&cur, data, &sha) {
                 return Ok(Placed::Same(cur));
+            }
+            if replace {
+                let got = self.put(&cur, data, &sha)?;
+                return Ok(Placed::Replaced(got));
             }
             // wcześniejsza kopia pod nazwą `nazwa_N.ext` (np. poprzednia wysyłka) – użyj jej zamiast kolejnej
             let mut i = 2;
@@ -322,7 +463,7 @@ impl<'a, R: Remote> Placer<'a, R> {
                 let cand = format!("{}_{i}{ext}", &stem[..stem.len().min(keep)]);
                 match self.taken.get(&cand.to_lowercase()).cloned() {
                     Some(n) => {
-                        if !is_font(&want) && self.same_remote(&n, data) {
+                        if !is_font(&want) && self.same_remote(&n, data, &sha) {
                             return Ok(Placed::Reused(n));
                         }
                     }
@@ -334,18 +475,26 @@ impl<'a, R: Remote> Placer<'a, R> {
                 i += 1;
             }
         }
-        let got = self.remote.put(&target, data)?;
-        self.taken.insert(got.to_lowercase(), got.clone());
-        if is_font(&got) {
-            if let Some(f) = self.fonts.as_mut() {
-                f.push((got.clone(), data.to_vec()));
-            }
-        }
+        let got = self.put(&target, data, &sha)?;
         Ok(if got == from {
             Placed::New(got)
         } else {
             Placed::Renamed(got)
         })
+    }
+
+    /// Zapis na serwerze i zapamiętanie treści – kolejne sceny tej samej wysyłki widzą nowy plik.
+    fn put(&mut self, name: &str, data: &[u8], sha: &str) -> Result<String, String> {
+        let got = self.remote.put(name, data)?;
+        self.taken.insert(got.to_lowercase(), got.clone());
+        self.hashes.insert(got.clone(), sha.to_string());
+        if is_font(&got) {
+            if let Some(f) = self.fonts.as_mut() {
+                f.retain(|(n, _)| *n != got);
+                f.push((got.clone(), Content::Hash(sha.to_string())));
+            }
+        }
+        Ok(got)
     }
 }
 
@@ -421,7 +570,7 @@ pub fn send<R: Remote>(
     overwrite: bool,
 ) -> Result<Sent, String> {
     let id = scene["id"].as_str().ok_or("scena bez id")?;
-    let (mut uploaded, mut skipped, mut renamed) = (vec![], vec![], vec![]);
+    let (mut uploaded, mut skipped, mut renamed, mut replaced) = (vec![], vec![], vec![], vec![]);
     let mut map = HashMap::new();
     for (name, data) in assets {
         let p = placer.place(name, data)?;
@@ -432,6 +581,7 @@ pub fn send<R: Remote>(
         match p {
             Placed::Same(n) | Placed::Reused(n) => skipped.push(n),
             Placed::New(n) | Placed::Renamed(n) => uploaded.push(n),
+            Placed::Replaced(n) => replaced.push(n),
         }
     }
     let mut body = scene.clone();
@@ -457,6 +607,7 @@ pub fn send<R: Remote>(
             uploaded,
             skipped,
             renamed,
+            replaced,
         }),
         409 => Err(format!(
             "konflikt: scena zmieniona na serwerze ({})",
@@ -513,6 +664,7 @@ mod tests {
                     Placed::Reused(_) => "reused",
                     Placed::New(_) => "new",
                     Placed::Renamed(_) => "renamed",
+                    Placed::Replaced(_) => "replaced",
                 };
                 assert_eq!(
                     (status, got.name()),
@@ -547,9 +699,26 @@ mod tests {
                     .collect(),
             ))
         }
-        fn names(&self) -> Vec<String> {
-            let mut v: Vec<String> = self.0.borrow().keys().cloned().collect();
-            v.sort();
+        /// Lista jak ze starszego serwera (bez skrótów).
+        fn names(&self) -> Vec<RemoteAsset> {
+            let mut v: Vec<RemoteAsset> = self
+                .0
+                .borrow()
+                .keys()
+                .map(|n| RemoteAsset {
+                    name: n.clone(),
+                    sha256: None,
+                })
+                .collect();
+            v.sort_by(|a, b| a.name.cmp(&b.name));
+            v
+        }
+        /// Lista ze skrótami (CG System 26.12.10+).
+        fn hashed(&self) -> Vec<RemoteAsset> {
+            let mut v = self.names();
+            for a in &mut v {
+                a.sha256 = Some(vizrs_model::sha256::hex_of(&self.0.borrow()[&a.name]));
+            }
             v
         }
     }
@@ -600,6 +769,88 @@ mod tests {
             Placed::New("Oswald_Bold.ttf".into())
         );
         assert_eq!(srv.names().len(), 4);
+    }
+
+    /// Serwer ze skrótami: treść porównana bez pobierania; „nadpisz” zastępuje plik pod tą samą nazwą.
+    #[test]
+    fn placer_hashes_and_replace() {
+        struct NoGet(Fake);
+        impl Remote for NoGet {
+            fn get(&self, name: &str, _: usize) -> Option<Vec<u8>> {
+                panic!("pobieranie {name} mimo skrótów")
+            }
+            fn put(&self, name: &str, data: &[u8]) -> Result<String, String> {
+                self.0.put(name, data)
+            }
+        }
+        let srv = NoGet(Fake::new(&[
+            ("a.woff2", b"FONT"),
+            ("logo.png", b"IMG1"),
+            ("b.ttf", b"TTF1"),
+        ]));
+        let mut p = Placer::new(&srv, &srv.0.hashed());
+        assert_eq!(
+            p.place("logo.png", b"IMG1").unwrap(),
+            Placed::Same("logo.png".into())
+        );
+        assert_eq!(
+            p.place("kopia.woff2", b"FONT").unwrap(),
+            Placed::Reused("a.woff2".into())
+        );
+        assert_eq!(
+            p.place("logo.png", b"IMG2").unwrap(),
+            Placed::Renamed("logo_2.png".into())
+        );
+        let mut p =
+            Placer::new(&srv, &srv.0.hashed()).replacing(&["logo.png".into(), "b.ttf".into()]);
+        // „nadpisz” wygrywa z wcześniejszą kopią logo_2.png
+        assert_eq!(
+            p.place("logo.png", b"IMG2").unwrap(),
+            Placed::Replaced("logo.png".into())
+        );
+        // druga scena z tym samym plikiem – już bez wysyłania
+        assert_eq!(
+            p.place("logo.png", b"IMG2").unwrap(),
+            Placed::Same("logo.png".into())
+        );
+        assert_eq!(
+            p.place("b.ttf", b"TTF2").unwrap(),
+            Placed::Replaced("b.ttf".into())
+        );
+        assert_eq!(
+            p.place("b.ttf", b"TTF2").unwrap(),
+            Placed::Same("b.ttf".into())
+        );
+        assert_eq!(srv.0.get("logo.png", 99).unwrap(), b"IMG2");
+        assert_eq!(srv.0.names().len(), 4);
+    }
+
+    #[test]
+    fn changed_files_and_their_users() {
+        let asset = |n: &str, d: Option<&[u8]>| RemoteAsset {
+            name: n.into(),
+            sha256: d.map(vizrs_model::sha256::hex_of),
+        };
+        let show = json!({
+            "scenes": [
+                { "id": "s1", "name": "Wysyłana", "nodes": [{ "props": { "src": "logo.png" } }] },
+                { "id": "s2", "name": "Inna", "nodes": [{ "props": { "text": "url(/assets/logo.png)" } }] },
+                { "id": "s3", "name": "Bez pliku", "nodes": [{ "props": { "src": "logo.png.jpg" } }] },
+            ],
+            "pages": [{ "number": "1001", "scene": "s3", "values": { "foto": "logo.png" } }],
+        });
+        let local = |d: &[u8]| vec![("logo.png".to_string(), vizrs_model::sha256::hex_of(d))];
+        let remote = [asset("logo.png", Some(b"IMG1"))];
+        assert_eq!(
+            changed_assets(&local(b"IMG2"), &remote, &show, &["s1"]),
+            vec![json!({ "name": "logo.png", "scenes": ["Inna"], "pages": ["1001"] })]
+        );
+        assert!(changed_assets(&local(b"IMG1"), &remote, &show, &["s1"]).is_empty());
+        // starszy serwer bez skrótów i plik, którego na serwerze nie ma
+        assert!(
+            changed_assets(&local(b"IMG2"), &[asset("logo.png", None)], &show, &["s1"]).is_empty()
+        );
+        assert!(changed_assets(&local(b"IMG2"), &[], &show, &["s1"]).is_empty());
     }
 
     #[test]

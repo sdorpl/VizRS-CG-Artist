@@ -4,11 +4,19 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.12 (2026-12-23)
+
+- **Backups can be restored in the window (File → Backups…):** the window has always kept 20 copies of the local show; now they are listed with date and scene count and one click restores them. The current state is saved to a new copy first, and a window holding a newer scene gets a conflict instead of silently overwriting the restored one.
+- **Sending a changed file under the same name:** "Send to server" lists files whose content on the server differs (e.g. a new logo), with the other scenes and pages that use them. "Overwrite" replaces the file in place; without it the file goes up under a new name as before. Requires VizRS CG System 26.12.10 on the server; with an older server nothing changes.
+- **Save a server without connecting:** the "Connect to server" window has "Save without connecting", enough to send scenes from local work.
+- **Import scenes from the server on this computer (File menu):** brings scenes made earlier in Artist on a local `vizrs` server into the window, with their graphics and fonts, through the usual import plan. The server's data is only read.
+- **Continuous motion marker (CG System PLAN-lekkie-output L5):** scenes that keep moving while on air (blink, loop, background effect, crawling ticker, video) get "↻" in the scene list, a note on the "Will it go native?" pill and a list of the elements in its dialog – they make the channel redraw every frame.
+- **Flatpak package** (`pl.vizrs.CgArtist`, GNOME runtime from Flathub) next to AppImage, `.deb` and `.rpm`. Its data lives in `~/.var/app/pl.vizrs.CgArtist/`.
 - **Security:** `serde_json` 1.0.157 – fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (stack overflow when parsing deeply nested JSON); the dependency audit is green again.
 - **Release of the 26.12.11 changes** (below). The `v26.12.11` tag stayed without a release: GitHub did not provide a macOS arm64 runner, so `release.yml` stopped before publishing.
 - **Weekly release check:** `tools/check-release.sh` (shared by the suite, run by `audit.yml`) fails when the newest version tag has no published GitHub release.
 
-## 26.12.11 (2026-12-07, tag without a release – contents in the next release)
+## 26.12.11 (2026-12-07, tag without a release – contents released in 26.12.12)
 
 - **"Will it go native?" check (plan PLAN-kanal-natywny, KN2):** `POST /api/native` in the window (local store and server proxy) tells for a scene or the whole show which scenes the VizRS CG Playout channel draws with the native renderer and which go through Chromium, and why (node, kind, motion part, name) – the same check as `vizrs-render check`, from `vizrs-model`. Font families come from the server's `/api/fonts` when working on a server, otherwise from the fonts built into the window. Requires VizRS CG System 26.12.9 (`vizrs-model` tag).
 - **"Will it go native?" in the editor (KN3):** a status-bar pill for the open scene ("native" or "Chromium (n)"), a "▲ Chromium (n)" mark in the scene list and a dialog with the reasons for this scene and the whole show ("n/m scenes native") – clicking a reason selects the element, in another scene after opening it. Recomputed when a scene is opened or saved; View → "Will it go native?" badges turns it off.

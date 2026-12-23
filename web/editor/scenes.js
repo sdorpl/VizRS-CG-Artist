@@ -68,6 +68,57 @@ async function importPack(pk, fileName = '') {
   if (pick) openScene(pick); else if (scene) openScene(scenes.find((s) => s.id === scene.id) || scenes[0]);
   showReport(PACK.importSummary(r, withPages), r.report);
 }
+// ------------------------------------------------------------ sceny z serwera na tym komputerze (src/legacy.rs, LUKI #10)
+/** Magazyn serwera `vizrs` z tego komputera → paczka w pamięci → zwykły import z planem konfliktów. */
+export async function importLegacy() {
+  if (TRIO) return toast('To działa tylko w pracy lokalnej – teraz okno pracuje na serwerze', true);
+  try {
+    const old = await api('GET', '/api/legacy/show');
+    if (!old.scenes.length) return toast('W danych serwera na tym komputerze nie ma scen', true);
+    const fetchAsset = async (name) => {
+      const r = await fetch('/api/legacy/assets/' + encodeURIComponent(name));
+      if (!r.ok) throw new Error(String(r.status));
+      return new Uint8Array(await r.arrayBuffer());
+    };
+    const { blob, missing } = await PACK.buildPack({ scenes: old.scenes, known: old.assets, fetchAsset, generator: 'VizRS Artist' });
+    await importPack(await PACK.readPack(new Uint8Array(await blob.arrayBuffer())), old.dir);
+    if (missing.length) toast(`Nie udało się odczytać plików: ${missing.join(', ')}`, true);
+  } catch (e) { toast('Import: ' + e.message, true); }
+}
+// ------------------------------------------------------------ kopie zapasowe magazynu (LUKI #8)
+/** Lista kopii show z magazynu okna; „Przywróć” zastępuje wszystkie sceny (obecny stan też trafia do kopii). */
+export async function backupsDialog() {
+  if (TRIO) return toast('Kopie zapasowe serwera przywraca się w Trio (Stan systemu)', true);
+  let list;
+  try { list = await api('GET', '/api/backups'); } catch (e) { return toast(e.message, true); }
+  const d = document.createElement('div');
+  d.className = 'overlay'; d.id = 'backupsDlg';
+  setHtml(d, html`<div class="dialog" role="dialog" aria-label="Kopie zapasowe">
+    <h2>Kopie zapasowe</h2>
+    <div class="note">Okno zapisuje kopię wszystkich scen przed zmianą, najwyżej co 5 minut, i trzyma 20 ostatnich. Przywrócenie zastępuje wszystkie sceny. Obecny stan najpierw trafia do nowej kopii, więc można do niego wrócić.</div>
+    <div class="list" style="max-height:44vh;overflow:auto">${orEmpty(list.map((b) => html`<div class="item"><span class="grow" translate="no">${new Date(b.time).toLocaleString()}</span>
+      ${b.scenes == null ? html`<span class="dim">plik uszkodzony</span>` : html`<span class="dim">scen: ${b.scenes}</span><button data-backup="${esc(b.name)}">Przywróć</button>`}</div>`), html`<div class="dim">Nie ma jeszcze kopii.</div>`)}</div>
+    <div class="row"><span class="grow"></span><button id="bkNo">Zamknij</button></div></div>`);
+  document.body.appendChild(d);
+  const close = () => { d.remove(); removeEventListener('keydown', esc1, true); };
+  const esc1 = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); close(); } };
+  addEventListener('keydown', esc1, true);
+  d.addEventListener('click', async (e) => {
+    if (e.target === d || e.target.id === 'bkNo') return close();
+    const name = e.target.dataset.backup; if (!name) return;
+    close();
+    if (!(await confirmLeave())) return;
+    const when = new Date(list.find((b) => b.name === name).time).toLocaleString();
+    if (!(await confirmBox('Kopia zastąpi wszystkie sceny. Obecny stan zostanie w nowej kopii.', { title: `Przywrócić sceny z ${when}?`, ok: 'Przywróć' }))) return;
+    try {
+      await api('POST', '/api/backups/restore/' + encodeURIComponent(name));
+      setScenes((await api('GET', '/api/show')).scenes); setDirty(false);
+      const same = scenes.find((s) => s.id === scene?.id) || scenes[0];
+      if (same) openScene(same); else newScene('Nowa scena');
+      toast('Przywrócono sceny z kopii');
+    } catch (err) { toast('Kopia zapasowa: ' + err.message, true); }
+  });
+}
 // ------------------------------------------------------------ raport
 export function showReport(title, lines) {
   const d = document.createElement('div');

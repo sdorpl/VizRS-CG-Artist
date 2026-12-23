@@ -24,7 +24,7 @@ VizRS CG Artist is one of three applications in the VizRS suite that are **alway
 
 ```bash
 cargo build --release                      # Linux: libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev
-npx @tauri-apps/cli@2 build               # packages: .deb, .rpm, AppImage, .msi, .exe, .dmg
+npx @tauri-apps/cli@2 build               # packages: .deb, .rpm, AppImage, .msi, .exe, .dmg (.flatpak from the .deb: tools/flatpak.sh)
 ./target/release/vizrs-cg-artist           # local work, without a server
 ./target/release/vizrs-cg-artist connect   # select server first
 ./target/release/vizrs-cg-artist --connect https://cg.example.pl --token …   # remote server
