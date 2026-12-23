@@ -143,6 +143,47 @@ jobs:
             target/release/bundle/**/*.dmg
           if-no-files-found: ignore
 
+  # Flatpak z paczki .deb (tools/flatpak.sh): budowa, instalacja u użytkownika i test dymny okna w piaskownicy
+  flatpak:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: vizrs-cg-artist-linux-x86_64
+          path: deb
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: flatpak i runtime GNOME (Flathub)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak xvfb xauth dbus-x11
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//50
+      - name: Budowa i instalacja
+        run: |
+          mkdir out
+          tools/flatpak.sh "$(find deb -name '*.deb' | head -1)" out/VizRS-CG-Artist-x86_64.flatpak
+          flatpak install --user -y --noninteractive ./out/VizRS-CG-Artist-x86_64.flatpak
+          flatpak run --user pl.vizrs.CgArtist --version
+      - name: Test dymny w piaskownicy (Xvfb)
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          NO_AT_BRIDGE: "1"
+        run: |
+          printf '#!/bin/sh\nexec flatpak run --user pl.vizrs.CgArtist "$@"\n' > "$HOME/artist-flatpak"
+          chmod +x "$HOME/artist-flatpak"
+          # katalog testu w katalogu domowym: /tmp w piaskownicy jest osobny
+          mkdir -p "$HOME/e2e"
+          TMPDIR="$HOME/e2e" timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" node tests/e2e/smoke.js "$HOME/artist-flatpak"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vizrs-cg-artist-flatpak
+          path: out/*.flatpak
+
   e2e:
     needs: gate
     # 24.04 jak dotąd dla serwera vizrs z CG System (okno ma WebKitGTK 4.1 też tutaj)
