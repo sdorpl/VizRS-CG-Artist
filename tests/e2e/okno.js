@@ -22,8 +22,8 @@ if (process.platform === 'linux' && !process.env.CI && !process.env.VIZRS_E2E_XV
   // (nowe programy Flatpak przestają się wtedy uruchamiać)
   const runtime = env.XDG_RUNTIME_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vizrs-e2e-run-'));
   const r = spawnSync('dbus-run-session', ['--', 'xvfb-run', '-a', '-s', '-screen 0 1920x1080x24', process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit', env });
-  spawnSync('fusermount3', ['-u', path.join(runtime, 'doc')], { stdio: 'ignore' });
-  fs.rmSync(runtime, { recursive: true, force: true });
+  spawnSync('fusermount3', ['-uz', path.join(runtime, 'doc')], { stdio: 'ignore' });
+  try { fs.rmSync(runtime, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.log('zostaje katalog ' + runtime + ': ' + e.message); }
   process.exit(r.status ?? 1);
 }
 // okna w teście po polsku (lang.rs: VIZRS_LANG wygrywa z językiem systemu, a CI ma en-US); dziedziczą je procesy potomne
@@ -762,6 +762,10 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     fs.mkdirSync(path.join(old, 'assets'), { recursive: true });
     fs.writeFileSync(path.join(old, 'show.json'), JSON.stringify({ rev: 3, scenes: [{ id: 'stara', name: 'Belka z serwera', rev: 2, layer: 'main', nodes: [{ id: 'i', type: 'image', props: { src: 'herb.png' } }] }], pages: [] }));
     fs.writeFileSync(path.join(old, 'assets', 'herb.png'), 'HERB');
+    // scena jest w magazynie przed startem: przy pustym strona sama zakłada „Nową scenę”, a jej zapis (na wolnej maszynie
+    // po zapisach testu) zajmowałby pierwszą kopię
+    fs.mkdirSync(bdata, { recursive: true });
+    fs.writeFileSync(path.join(bdata, 'show.json'), JSON.stringify({ rev: 1, scenes: [{ id: 'k1', name: 'Pierwsza', rev: 1, layer: 'main', nodes: [] }], pages: [] }));
     const bk = run(['--data', bdata], write('kopie.js', `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 50 && document.querySelector('#conn')?.textContent !== 'połączono'; i++) await sleep(100);
@@ -772,7 +776,7 @@ const showOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
   // potwierdzenie to okno systemu (poza stroną): odpowiedź „pierwszy przycisk” jak z okna; plan importu – okienko strony
   const answer = window.__vizrsDialog; window.__vizrsDialog = (id) => answer(id, 0); // ekran wirtualny zamyka je od razu (= anuluj)
   const yes = setInterval(() => { for (let id = 1; id < 5; id++) answer(id, 0); document.querySelector('[data-x="go"]')?.click(); }, 100);
-  await put('k1', { name: 'Pierwsza', layer: 'main', nodes: [] });
+  await until(() => document.querySelector('#sceneSel option'));
   await put('k1', { name: 'Zmieniona', layer: 'main', nodes: [] });
   window.__vizrsCmd('backups');
   const b = await until(() => document.querySelector('#backupsDlg [data-backup]'));

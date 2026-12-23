@@ -174,7 +174,8 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           NO_AT_BRIDGE: "1"
         run: |
-          printf '#!/bin/sh\nexec flatpak run --user pl.vizrs.CgArtist "$@"\n' > "$HOME/artist-flatpak"
+          # test podmienia XDG_DATA_HOME, a tam flatpak szuka instalacji użytkownika – stąd jawny katalog
+          printf '#!/bin/sh\nexport FLATPAK_USER_DIR="%s"\nexec flatpak run --user pl.vizrs.CgArtist "$@"\n' "$HOME/.local/share/flatpak" > "$HOME/artist-flatpak"
           chmod +x "$HOME/artist-flatpak"
           # katalog testu w katalogu domowym: /tmp w piaskownicy jest osobny
           mkdir -p "$HOME/e2e"
