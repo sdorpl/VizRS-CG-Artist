@@ -10,7 +10,7 @@ use serde_json::Value;
 use vizrs_model::json::Json;
 
 /// Wersja VizRS CG System, według której Artist sprawdza (znacznik `vizrs-model` w `Cargo.toml`; test pilnuje).
-pub const CG_VERSION: &str = "26.12.10";
+pub const CG_VERSION: &str = "26.12.11";
 
 /// Najwięcej scen w jednym sprawdzeniu.
 pub const MAX_SCENES: usize = 1000;
@@ -137,7 +137,7 @@ mod tests {
     fn sceny_natywnie_i_przez_chromium() {
         let body = br#"{"scenes":[
             {"id":"s1","name":"Belka","nodes":[
-                {"id":"t","name":"Tytul","type":"text","props":{"font":"Oswald"},"motion":{"in":{"type":"flip"}}},
+                {"id":"t","name":"Tytul","type":"text","props":{"font":"Oswald"},"motion":{"in":{"type":"warp"}}},
                 {"id":"p","type":"text","props":{"font":"Papyrus"}}]},
             {"id":"s2","nodes":[{"id":"x","type":"text"}]}]}"#;
         let fams = window_families();
@@ -155,7 +155,7 @@ mod tests {
         );
         assert_eq!(
             s1["issues"][0],
-            serde_json::json!({"node":"t","label":"Tytul","kind":"motion","slot":"in","arg":"flip"})
+            serde_json::json!({"node":"t","label":"Tytul","kind":"motion","slot":"in","arg":"warp"})
         );
         assert_eq!(s1["issues"][1]["arg"], "Papyrus");
         assert_eq!(s1["issues"].as_array().unwrap().len(), 2);

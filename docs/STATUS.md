@@ -2,9 +2,11 @@
 
 > Aktualizuj w tym samym commicie, który zmienia stan.
 >
-> **Ostatnia aktualizacja:** 2026-12-23
+> **Ostatnia aktualizacja:** 2026-12-24
 
 ## Bieżący etap
+**Wydanie 26.12.13** (2026-12-24): „Pójdzie natywnie?” według VizRS CG System 26.12.11 – cały ruch i animowany WebP natywnie (kanał z VizRS CG Playout od 26.12.11).
+
 **Wydanie 26.12.12** (2026-12-23): kopie zapasowe w oknie, wysyłka zmienionego pliku pod tą samą nazwą, zapis serwera bez łączenia, import scen z serwera na tym komputerze, znak ciągłego ruchu (L5), paczka Flatpak. Zawiera też zmiany 26.12.11 („Pójdzie natywnie?”, alert OUT na osi czasu) – znacznik `v26.12.11` został bez wydania, bo GitHub nie przydzielił maszyny macOS arm64. Historia – [CHANGELOG.md](../CHANGELOG.md).
 
 Artist to osobny edytor grafik i animacji pakietu VizRS, bez Trio, okno na Tauri 2 (Linux, Windows, macOS) od 0.3.0 (2026-11-07). Plan źródłowy: `../VizRS CG System/docs/plany/PLAN-artist-osobny.md`. Plany strony Artist – [docs/README.md](README.md) (otwarte i zamknięte osobno); numeracja wydań rok.miesiąc.rewizja; wersje sąsiadów – `ZGODNOSC.md` w [sdorpl/VizRS](https://github.com/sdorpl/VizRS/blob/main/ZGODNOSC.md).

@@ -4,6 +4,10 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.13 (2026-12-24)
+
+- **"Will it go native?" follows VizRS CG System 26.12.11:** 3D flips, text effects, attention loops, background effects, glitch, RGB split and animated WebP now count as native. The answer matches a channel running VizRS CG Playout 26.12.11 or newer; an older one still draws such scenes with Chromium.
+
 ## 26.12.12 (2026-12-23)
 
 - **Backups can be restored in the window (File → Backups…):** the window has always kept 20 copies of the local show; now they are listed with date and scene count and one click restores them. The current state is saved to a new copy first, and a window holding a newer scene gets a conflict instead of silently overwriting the restored one.
