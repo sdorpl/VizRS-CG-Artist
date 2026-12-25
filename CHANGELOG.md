@@ -4,6 +4,10 @@ Entries up to 26.12.4 are in Polish.
 
 ## Unreleased
 
+## 26.12.14 (2026-12-25)
+
+- **Built with VizRS CG System 26.12.13:** the same drawing code and scene model as the current server; no changes in how the editor works. The "will it go native?" answers are the same.
+
 ## 26.12.13 (2026-12-24)
 
 - **"Will it go native?" follows VizRS CG System 26.12.11:** 3D flips, text effects, attention loops, background effects, glitch, RGB split and animated WebP now count as native. The answer matches a channel running VizRS CG Playout 26.12.11 or newer; an older one still draws such scenes with Chromium.

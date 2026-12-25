@@ -10,7 +10,7 @@ use serde_json::Value;
 use vizrs_model::json::Json;
 
 /// Wersja VizRS CG System, według której Artist sprawdza (znacznik `vizrs-model` w `Cargo.toml`; test pilnuje).
-pub const CG_VERSION: &str = "26.12.11";
+pub const CG_VERSION: &str = "26.12.13";
 
 /// Najwięcej scen w jednym sprawdzeniu.
 pub const MAX_SCENES: usize = 1000;
